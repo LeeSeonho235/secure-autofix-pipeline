@@ -1,0 +1,90 @@
+"""보안 게이트웨이: 마스킹 → 외부 LLM → 복원.
+
+에이전트는 LLM 을 직접 부르지 않고 항상 이 게이트웨이를 거친다.
+HTTP 프록시(app.py)도 내부적으로 이 클래스를 사용한다.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from ..llm import LLMClient, Messages
+from ..masking import Masker, TokenVault
+
+log = logging.getLogger("secure_autofix.gateway")
+
+
+@dataclass
+class GatewayResponse:
+    text: str                       # 복원된 응답 (내부 사용자에게 전달)
+    masked_messages: Messages       # 실제로 외부에 나간 메시지
+    raw_response: str               # 외부 LLM 의 원 응답 (토큰 상태)
+    entity_counts: dict[str, int] = field(default_factory=dict)
+    unknown_tokens: list[str] = field(default_factory=list)
+    latency_ms: float = 0.0
+
+
+class AuditLogger:
+    """감사 로그 (JSONL). 원본 값은 절대 기록하지 않고 엔티티 개수와 해시만 남긴다."""
+
+    def __init__(self, path: str | Path | None):
+        self.path = Path(path) if path else None
+
+    def write(self, event: dict) -> None:
+        if not self.path:
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(event, ensure_ascii=False) + "\n")
+
+
+class SecureGateway:
+    def __init__(self, llm: LLMClient, masker: Masker | None = None,
+                 audit_log: str | Path | None = None, block_on_unmasked: bool = True):
+        self.llm = llm
+        self.masker = masker or Masker()
+        self.audit = AuditLogger(audit_log)
+        self.block_on_unmasked = block_on_unmasked
+
+    def mask_messages(self, messages: Messages, vault: TokenVault) -> tuple[Messages, dict[str, int]]:
+        counts: dict[str, int] = {}
+        masked = []
+        for m in messages:
+            res = self.masker.mask(m.get("content") or "", vault)
+            for k, v in res.counts.items():
+                counts[k] = counts.get(k, 0) + v
+            masked.append({**m, "content": res.text})
+        return masked, counts
+
+    def _assert_no_leak(self, masked: Messages, vault: TokenVault) -> None:
+        """이중 안전장치: 마스킹된 메시지에 vault 의 원본 값이 남아 있으면 전송을 막는다."""
+        if not self.block_on_unmasked:
+            return
+        blob = "\n".join(m["content"] for m in masked)
+        for token, value in vault.tokens.items():
+            if len(value) >= 4 and value in blob:
+                raise PermissionError(f"마스킹 누락 감지: {token} 의 원본 값이 외부 전송 데이터에 남아 있음")
+
+    def chat(self, messages: Messages, vault: TokenVault | None = None,
+             session_id: str | None = None, **kwargs) -> GatewayResponse:
+        vault = vault if vault is not None else TokenVault()
+        t0 = time.perf_counter()
+        masked, counts = self.mask_messages(messages, vault)
+        self._assert_no_leak(masked, vault)
+
+        raw = self.llm.complete(masked, **kwargs)
+        restored, unknown = Masker.unmask(raw, vault)
+        latency = (time.perf_counter() - t0) * 1000
+
+        if unknown:
+            log.warning("LLM 응답에 vault 에 없는 토큰이 있음: %s", unknown)
+        self.audit.write({
+            "ts": time.time(), "session": session_id, "entities": counts,
+            "vault_size": len(vault), "fingerprints": vault.fingerprints(),
+            "unknown_tokens": unknown, "latency_ms": round(latency, 1),
+        })
+        return GatewayResponse(restored, masked, raw, counts, unknown, latency)

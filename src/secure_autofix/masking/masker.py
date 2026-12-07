@@ -1,0 +1,91 @@
+"""마스킹 / 복원 엔진."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+
+from .detectors import Detector, Span, default_detectors
+from .vault import TokenVault
+
+TOKEN_RE = re.compile(r"\[([A-Z][A-Z_]*?)_(\d+)\]")
+
+# 엔티티 우선순위: 겹칠 때 더 민감/구체적인 것을 선택
+ENTITY_PRIORITY = {
+    "PRIVATE_KEY": 100, "AWS_ACCESS_KEY": 95, "GITHUB_TOKEN": 95, "API_KEY": 95,
+    "SLACK_TOKEN": 95, "GOOGLE_API_KEY": 95, "JWT": 90, "DB_URL": 90, "SECRET": 85,
+    "RRN": 80, "CARD": 80, "EMAIL": 70, "PHONE": 70, "NAME": 60, "IP": 50,
+    "ORG": 40, "LOCATION": 40,
+}
+
+
+@dataclass
+class MaskResult:
+    text: str
+    spans: list[Span] = field(default_factory=list)
+
+    @property
+    def counts(self) -> dict[str, int]:
+        out: dict[str, int] = {}
+        for s in self.spans:
+            out[s.entity] = out.get(s.entity, 0) + 1
+        return out
+
+
+def resolve_overlaps(spans: Iterable[Span]) -> list[Span]:
+    """겹치는 span 중 (우선순위, 점수, 길이) 가 높은 것을 남긴다."""
+    ranked = sorted(
+        spans,
+        key=lambda s: (ENTITY_PRIORITY.get(s.entity, 10), s.score, s.length),
+        reverse=True,
+    )
+    chosen: list[Span] = []
+    for s in ranked:
+        if all(s.end <= c.start or s.start >= c.end for c in chosen):
+            chosen.append(s)
+    return sorted(chosen, key=lambda s: s.start)
+
+
+class Masker:
+    def __init__(self, detectors: list[Detector] | None = None,
+                 allowlist: Iterable[str] = (), entities: Iterable[str] | None = None):
+        self.detectors = detectors if detectors is not None else default_detectors()
+        self.allowlist = set(allowlist)
+        self.entities = set(entities) if entities else None
+
+    def detect(self, text: str) -> list[Span]:
+        spans: list[Span] = []
+        for d in self.detectors:
+            spans.extend(d.detect(text))
+        spans = [
+            s for s in spans
+            if s.value not in self.allowlist
+            and (self.entities is None or s.entity in self.entities)
+            and not TOKEN_RE.fullmatch(s.value)  # 이미 마스킹된 토큰은 다시 마스킹하지 않음
+        ]
+        return resolve_overlaps(spans)
+
+    def mask(self, text: str, vault: TokenVault) -> MaskResult:
+        spans = self.detect(text)
+        out, cursor = [], 0
+        for s in spans:
+            out.append(text[cursor:s.start])
+            out.append(vault.tokenize(s.entity, s.value))
+            cursor = s.end
+        out.append(text[cursor:])
+        return MaskResult("".join(out), spans)
+
+    @staticmethod
+    def unmask(text: str, vault: TokenVault) -> tuple[str, list[str]]:
+        """토큰을 원본으로 복원. 반환: (복원된 텍스트, vault 에 없는 알 수 없는 토큰 목록)."""
+        unknown: list[str] = []
+
+        def repl(m: re.Match[str]) -> str:
+            value = vault.lookup(m.group(0))
+            if value is None:
+                unknown.append(m.group(0))
+                return m.group(0)
+            return value
+
+        return TOKEN_RE.sub(repl, text), unknown

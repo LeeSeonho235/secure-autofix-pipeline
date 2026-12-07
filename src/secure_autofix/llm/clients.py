@@ -1,0 +1,109 @@
+"""외부 LLM 클라이언트.
+
+모든 클라이언트는 `complete(messages) -> str` 하나만 구현한다.
+messages 는 OpenAI 형식: [{"role": "system"|"user"|"assistant", "content": "..."}]
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Callable
+from pathlib import Path
+from typing import Protocol
+
+import httpx
+
+Messages = list[dict[str, str]]
+
+
+class LLMClient(Protocol):
+    def complete(self, messages: Messages, **kwargs) -> str: ...
+
+
+class OpenAICompatibleClient:
+    """OpenAI Chat Completions 호환 API (OpenAI, Azure 호환 게이트웨이, vLLM, Ollama 등)."""
+
+    def __init__(self, base_url: str | None = None, api_key: str | None = None,
+                 model: str | None = None, timeout: float = 120.0):
+        self.base_url = (base_url or os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
+        self.api_key = api_key or os.getenv("LLM_API_KEY", "")
+        self.model = model or os.getenv("LLM_MODEL", "gpt-4o-mini")
+        self.timeout = timeout
+
+    def raw_chat(self, payload: dict) -> dict:
+        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+        r = httpx.post(f"{self.base_url}/chat/completions", json=payload,
+                       headers=headers, timeout=self.timeout)
+        r.raise_for_status()
+        return r.json()
+
+    def complete(self, messages: Messages, **kwargs) -> str:
+        payload = {"model": kwargs.pop("model", self.model), "messages": messages,
+                   "temperature": kwargs.pop("temperature", 0.1), **kwargs}
+        data = self.raw_chat(payload)
+        return data["choices"][0]["message"]["content"]
+
+
+class AnthropicClient:
+    """Anthropic Messages API."""
+
+    def __init__(self, api_key: str | None = None, model: str | None = None,
+                 max_tokens: int = 4096, timeout: float = 120.0):
+        self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY", "")
+        self.model = model or os.getenv("LLM_MODEL", "claude-sonnet-5-5")
+        self.max_tokens = max_tokens
+        self.timeout = timeout
+
+    def complete(self, messages: Messages, **kwargs) -> str:
+        system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+        convo = [m for m in messages if m["role"] != "system"]
+        r = httpx.post(
+            "https://api.anthropic.com/v1/messages",
+            headers={"x-api-key": self.api_key, "anthropic-version": "2023-06-01"},
+            json={"model": self.model, "max_tokens": self.max_tokens, "system": system,
+                  "messages": convo},
+            timeout=self.timeout,
+        )
+        r.raise_for_status()
+        return "".join(b.get("text", "") for b in r.json()["content"])
+
+
+class ScriptedLLM:
+    """테스트/데모용 가짜 LLM.
+
+    - 미리 정한 응답을 순서대로 돌려준다 (또는 함수로 응답 생성).
+    - 받은 프롬프트를 전부 기록 → "외부로 나간 데이터에 원본 PII 가 없는지" 검증할 수 있다.
+    """
+
+    def __init__(self, responses: list[str] | Callable[[Messages], str]):
+        self._responses = responses
+        self.calls: list[Messages] = []
+
+    @classmethod
+    def from_file(cls, path: str | Path) -> ScriptedLLM:
+        return cls(json.loads(Path(path).read_text(encoding="utf-8")))
+
+    def complete(self, messages: Messages, **kwargs) -> str:
+        self.calls.append([dict(m) for m in messages])
+        if callable(self._responses):
+            return self._responses(messages)
+        idx = min(len(self.calls) - 1, len(self._responses) - 1)
+        return self._responses[idx]
+
+    def all_outbound_text(self) -> str:
+        return "\n".join(m["content"] for call in self.calls for m in call)
+
+
+def build_client(kind: str, **kwargs) -> LLMClient:
+    kind = kind.lower()
+    if kind in ("openai", "openai-compatible", "vllm", "ollama"):
+        return OpenAICompatibleClient(**kwargs)
+    if kind == "anthropic":
+        return AnthropicClient(**kwargs)
+    if kind in ("mock", "scripted"):
+        path = kwargs.get("responses_file")
+        if not path:
+            raise ValueError("mock LLM 은 responses_file 이 필요합니다")
+        return ScriptedLLM.from_file(path)
+    raise ValueError(f"알 수 없는 LLM 종류: {kind}")

@@ -1,0 +1,148 @@
+"""명령행 도구.
+
+  secure-autofix proxy  --port 8080                       # 보안 프록시 서버
+  secure-autofix mask   FILE                              # 마스킹 결과 미리보기
+  secure-autofix repair --repo . --test-cmd "pytest -q"   # 복구 파이프라인 (CI 에서 실행)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import sys
+from pathlib import Path
+
+from .agent import PatchPolicy, RepairAgent
+from .llm import build_client
+from .masking import Masker, TokenVault, default_detectors
+from .proxy.gateway import SecureGateway
+from .sandbox import build_sandbox
+
+
+def _masker(args) -> Masker:
+    allow = [a.strip() for a in (args.allowlist or "").split(",") if a.strip()]
+    return Masker(default_detectors(use_ner=args.ner, ner_model=args.ner_model), allowlist=allow)
+
+
+def cmd_proxy(args) -> int:
+    import uvicorn
+
+    from .proxy.app import create_app
+    llm = build_client(args.llm, **({"responses_file": args.mock_responses} if args.mock_responses else {}))
+    uvicorn.run(create_app(llm=llm, masker=_masker(args), audit_log=args.audit_log),
+                host=args.host, port=args.port)
+    return 0
+
+
+def cmd_mask(args) -> int:
+    text = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(encoding="utf-8")
+    res = _masker(args).mask(text, TokenVault())
+    print(res.text)
+    print(json.dumps(res.counts, ensure_ascii=False), file=sys.stderr)
+    return 0
+
+
+def cmd_repair(args) -> int:
+    repo = Path(args.repo).resolve()
+    llm_kwargs = {"responses_file": args.mock_responses} if args.llm in ("mock", "scripted") else {}
+    if args.llm_base_url:
+        llm_kwargs["base_url"] = args.llm_base_url
+    gateway = SecureGateway(build_client(args.llm, **llm_kwargs), _masker(args), audit_log=args.audit_log)
+
+    sbx_kwargs = {"timeout_s": args.timeout}
+    if args.sandbox in ("docker", "auto"):
+        sbx_kwargs.update(image=args.image, memory=args.memory, cpus=args.cpus)
+    sandbox = build_sandbox(args.sandbox, **sbx_kwargs)
+
+    failure_log = Path(args.failure_log).read_text(encoding="utf-8") if args.failure_log else None
+    agent = RepairAgent(gateway, sandbox, args.test_cmd, args.max_attempts,
+                        PatchPolicy(allow_test_edits=args.allow_test_edits))
+    result = agent.run(repo, failure_log)
+
+    print(f"\n=== 결과: {result.status} (시도 {len(result.attempts)}회) ===")
+    for a in result.attempts:
+        print(f"  #{a.number}: {'PASS' if a.passed else 'FAIL'}  마스킹={a.masked_entities}")
+    if result.diff:
+        print("\n--- 검증된 패치 ---\n" + result.diff)
+
+    if args.output:
+        Path(args.output).write_text(json.dumps({
+            "status": result.status, "session": result.session_id,
+            "attempts": [{"n": a.number, "passed": a.passed, "analysis": a.analysis,
+                          "error": a.error[-2000:], "masked": a.masked_entities} for a in result.attempts],
+            "diff": result.diff,
+        }, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    if result.fixed and (args.create_pr or args.dry_run_pr):
+        from .pr import GitHubPRCreator
+        ci_url = None
+        if os.getenv("GITHUB_RUN_ID"):
+            ci_url = f"{os.getenv('GITHUB_SERVER_URL', 'https://github.com')}/{os.getenv('GITHUB_REPOSITORY')}/actions/runs/{os.getenv('GITHUB_RUN_ID')}"
+        pr = GitHubPRCreator(repo, base_branch=args.base_branch, masker=_masker(args)).create(
+            result, args.test_cmd, dry_run=args.dry_run_pr, ci_run_url=ci_url)
+        if args.dry_run_pr:
+            out = Path(args.pr_body_out or "autofix_pr_body.md")
+            out.write_text(pr.body, encoding="utf-8")
+            print(f"\n[dry-run] PR 본문 저장: {out}  (브랜치 예정: {pr.branch})")
+        else:
+            print(f"\nPR 생성: {pr.url}")
+    return 0 if result.status in ("fixed", "already_passing") else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="secure-autofix")
+    ap.add_argument("-v", "--verbose", action="store_true")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def masking_opts(p):
+        p.add_argument("--ner", action="store_true", help="NER 모델 탐지 사용 (pip install .[ner])")
+        p.add_argument("--ner-model", default=None)
+        p.add_argument("--allowlist", default="", help="마스킹하지 않을 값 (쉼표 구분)")
+        p.add_argument("--audit-log", default=None, help="감사 로그 JSONL 경로")
+
+    p = sub.add_parser("proxy", help="OpenAI 호환 보안 프록시 실행")
+    p.add_argument("--host", default="0.0.0.0")
+    p.add_argument("--port", type=int, default=8080)
+    p.add_argument("--llm", default=os.getenv("LLM_PROVIDER", "openai"))
+    p.add_argument("--mock-responses", default=None)
+    masking_opts(p)
+    p.set_defaults(func=cmd_proxy)
+
+    p = sub.add_parser("mask", help="파일 마스킹 미리보기")
+    p.add_argument("file")
+    masking_opts(p)
+    p.set_defaults(func=cmd_mask)
+
+    p = sub.add_parser("repair", help="실패한 테스트 자동 복구")
+    p.add_argument("--repo", default=".")
+    p.add_argument("--test-cmd", required=True)
+    p.add_argument("--failure-log", default=None, help="CI 실패 로그 파일 (없으면 샌드박스에서 직접 재현)")
+    p.add_argument("--max-attempts", type=int, default=3)
+    p.add_argument("--llm", default=os.getenv("LLM_PROVIDER", "openai"),
+                   choices=["openai", "openai-compatible", "vllm", "ollama", "anthropic", "mock"])
+    p.add_argument("--llm-base-url", default=None, help="예: 사내 보안 프록시 http://proxy:8080/v1")
+    p.add_argument("--mock-responses", default=None)
+    p.add_argument("--sandbox", default="docker", choices=["docker", "local", "auto"])
+    p.add_argument("--image", default="secure-autofix-sandbox:py312")
+    p.add_argument("--memory", default="512m")
+    p.add_argument("--cpus", default="1.0")
+    p.add_argument("--timeout", type=int, default=300)
+    p.add_argument("--allow-test-edits", action="store_true")
+    p.add_argument("--create-pr", action="store_true")
+    p.add_argument("--dry-run-pr", action="store_true", help="PR 을 만들지 않고 본문만 파일로 저장")
+    p.add_argument("--pr-body-out", default=None)
+    p.add_argument("--base-branch", default=None)
+    p.add_argument("--output", default=None, help="결과 JSON 저장 경로")
+    masking_opts(p)
+    p.set_defaults(func=cmd_repair)
+
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
+                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    return args.func(args)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(main())

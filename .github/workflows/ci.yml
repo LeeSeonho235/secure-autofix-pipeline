@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests scripts
+      - name: Build sandbox image (Docker 샌드박스 E2E 테스트용)
+        run: docker build -f docker/sandbox.Dockerfile -t secure-autofix-sandbox:py312 .
+      - run: pytest -v
+      - name: 마스킹 성능 평가
+        run: python scripts/eval_masking.py benchmarks/pii_samples.jsonl

@@ -1,0 +1,102 @@
+# 아키텍처 & 보안 설계
+
+## 1. 전체 시퀀스
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant CI as GitHub Actions
+    participant AG as Repair Agent
+    participant GW as Secure Gateway
+    participant LLM as 외부 LLM
+    participant SB as Docker Sandbox
+    participant GH as GitHub
+
+    CI->>AG: CI 실패 (workflow_run: failure)
+    AG->>SB: 기준 테스트 실행 → 실패 로그 확보
+    AG->>AG: 로그에서 파일 경로 추출 + import 추적 → 컨텍스트 구성
+    loop 최대 N회
+        AG->>GW: 프롬프트 (로그 + 소스 코드)
+        GW->>GW: PII/시크릿 탐지 → 토큰 치환 → 누출 검사
+        GW->>LLM: 마스킹된 프롬프트만 전송
+        LLM-->>GW: 원인 분석 + SEARCH/REPLACE 패치 (토큰 포함)
+        GW-->>AG: 토큰 → 원본 복원
+        AG->>AG: 정책 검사 (테스트/CI 수정·경로 탈출 금지) 후 복사본에 적용
+        AG->>SB: 복사본으로 테스트 실행 (네트워크 차단)
+        alt 통과
+            SB-->>AG: PASS
+        else 실패
+            SB-->>AG: FAIL 로그 → 다음 시도 프롬프트에 피드백
+        end
+    end
+    AG->>GH: autofix/* 브랜치 push + PR 생성 (본문 재마스킹)
+    GH-->>CI: 개발자 리뷰 → 머지
+```
+
+## 2. 마스킹 엔진
+
+### 2.1 탐지 파이프라인
+
+1. **RegexDetector** — 형식이 정해진 값. 오탐을 줄이기 위해 검증 함수 사용
+   (카드: Luhn 체크섬, 주민번호: 월/일 범위, IP: 루프백 허용 목록).
+2. **KeyValueSecretDetector** — `password=`, `token:` 등 키 이름으로 시크릿 추정.
+   `os.getenv(...)`, `${VAR}`, `settings.X` 같은 *참조*는 제외하고, 섀넌 엔트로피 2.5 미만은 버림.
+3. **KoreanNameContextDetector** — "담당자: 홍길동", "김철수님" 처럼 문맥이 있는 2~3자 이름.
+   첫 글자가 성씨인지 확인하고 "고객님/팀장님" 같은 일반 명사는 제외.
+4. **NERDetector (선택)** — HuggingFace token-classification 모델. 문맥 없는 이름 탐지용.
+
+### 2.2 겹침 해소
+
+같은 구간을 여러 탐지기가 잡으면 `(엔티티 우선순위, 점수, 길이)` 순으로 하나만 남긴다.
+예: `postgres://admin:pw@10.0.0.1/db` 안의 IP 보다 `DB_URL` 전체를 우선.
+
+### 2.3 토큰 일관성
+
+`TokenVault` 는 `(엔티티, 값) → 토큰` 을 세션 단위로 유지한다.
+- 같은 값은 항상 같은 토큰 → LLM 이 "같은 사람/같은 키" 관계를 이해할 수 있음
+- 재시도 루프 전체에서 같은 vault 사용 → 이전 시도 diff 에 나온 토큰과 새 프롬프트의 토큰이 일치
+- LLM 이 토큰이 포함된 코드 줄을 수정해도, 복원 후 원본 파일과 정확히 매칭됨 (`tests/test_pipeline.py::test_patch_with_tokens_is_restored`)
+
+### 2.4 누출 방지 이중 검사
+
+탐지기가 아무리 좋아도 버그가 있을 수 있으므로, 전송 직전에
+"vault 에 등록된 원본 값(4자 이상)이 전송 텍스트에 그대로 있는지" 검사하고 있으면 `PermissionError` 로 차단한다.
+
+## 3. 복구 에이전트
+
+| 단계 | 구현 | 설계 이유 |
+|---|---|---|
+| 컨텍스트 수집 | traceback/`path:line` 파싱 + import 2단계 추적 | 버그는 테스트 파일이 아닌 import 대상에 있는 경우가 대부분 |
+| 출력 형식 | SEARCH/REPLACE 블록 | 전체 파일 재작성보다 토큰 절약, 의도치 않은 변경 감소 |
+| 적용 | 정확 일치 → 공백 무시 일치 → 실패 | LLM 의 들여쓰기 실수 허용, 중복 일치는 거부 |
+| 정책 | 테스트·CI·lock 파일 수정 금지, 경로 탈출 금지, 파일 수 제한 | "테스트 삭제로 통과" 같은 보상 해킹 방지 |
+| 재시도 | 이전 diff + 실패 로그를 다음 프롬프트에 포함, 원본에서 다시 시작 | 누적 오류 방지, 다른 접근 유도 |
+
+## 4. 샌드박스 위협 모델
+
+| 위협 | 대응 |
+|---|---|
+| 패치된 코드가 시크릿을 외부로 전송 | `--network none` |
+| 호스트 파일 변조 | 레포 **복사본**만 마운트, `--read-only` 루트 FS, `/tmp` 만 tmpfs |
+| 권한 상승 | `--cap-drop ALL`, `--security-opt no-new-privileges`, 비루트 사용자 |
+| 무한 루프 / fork bomb / 메모리 폭주 | 실행 시간 제한 + `docker kill`, `--pids-limit`, `--memory`(swap 포함), `--cpus` |
+| 원본 레포 오염 | 검증 통과 전에는 원본 작업 트리를 건드리지 않음 (`apply_result` 는 PR 직전에만 호출) |
+
+검증 결과 (이 레포에서 실제로 실행):
+```
+NET: blocked OSError     # 외부 연결 불가
+uid 1000                 # 비루트
+ROOTFS: read-only        # 루트 파일시스템 쓰기 불가
+timeout: True 5.1        # 무한 루프 5초에 강제 종료
+```
+
+> 더 강한 격리가 필요하면 gVisor(`--runtime=runsc`)나 Firecracker 기반 microVM 으로 교체할 수 있다.
+> `DockerSandbox.build_command` 만 바꾸면 된다.
+
+## 5. PR 단계
+
+- 브랜치: `autofix/<UTC 타임스탬프>-<세션ID>`
+- 본문: 원인 분석, 변경 파일, 시도별 결과 표, 최종 테스트 로그, 마스킹 통계
+- 본문은 GitHub 에 영구히 남으므로 **다시 마스킹**한다 (LLM 이 분석에 키를 인용하는 경우 대비)
+- `autofix` 라벨 부착, 자동 머지 없음
+- `autofix/*` 브랜치의 CI 실패에는 반응하지 않음 (무한 루프 방지)

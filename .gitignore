@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+.env
+out/
+autofix_*.json
+autofix_*.jsonl
+autofix_pr_body.md
+*.jsonl.log

@@ -1,0 +1,33 @@
+# GitHub Actions 위에서 전체 파이프라인 데모 실행 (Mock LLM, 실제 Docker 샌드박스).
+# Actions 탭 → "Autofix Demo" → Run workflow
+name: Autofix Demo
+
+on:
+  workflow_dispatch:
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - run: docker build -f docker/sandbox.Dockerfile -t secure-autofix-sandbox:py312 .
+      - name: 버그 있는 데모 프로젝트 자동 복구
+        run: |
+          secure-autofix repair \
+            --repo examples/buggy_shop \
+            --test-cmd "python -m pytest -p no:cacheprovider" \
+            --llm mock --mock-responses examples/buggy_shop/mock_responses.json \
+            --sandbox docker \
+            --audit-log out/audit.jsonl \
+            --output out/result.json \
+            --dry-run-pr --pr-body-out out/pr_body.md
+      - name: PR 본문을 Job Summary 에 표시
+        run: cat out/pr_body.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: autofix-demo-output
+          path: out/

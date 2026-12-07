@@ -1,0 +1,32 @@
+{"text": "ERROR 2026-11-02 결제 실패 user=홍길동 phone=010-1234-5678", "labels": [["NAME", "홍길동"], ["PHONE", "010-1234-5678"]]}
+{"text": "담당자: 김민준 (minjun.kim@acme-shop.co.kr)", "labels": [["NAME", "김민준"], ["EMAIL", "minjun.kim@acme-shop.co.kr"]]}
+{"text": "OPENAI_API_KEY = \"sk-proj-Xq9fK2mLp8RtZ4vN7bW1cY6dH3jE5gA0\"", "labels": [["API_KEY", "sk-proj-Xq9fK2mLp8RtZ4vN7bW1cY6dH3jE5gA0"]]}
+{"text": "aws_access_key_id=AKIAIOSFODNN7EXAMPLE", "labels": [["AWS_ACCESS_KEY", "AKIAIOSFODNN7EXAMPLE"]]}
+{"text": "git clone https://ghp_abcdefghijklmnopqrstuvwxyz0123456789@github.com/acme/app", "labels": [["GITHUB_TOKEN", "ghp_abcdefghijklmnopqrstuvwxyz0123456789"]]}
+{"text": "DATABASE_URL=postgresql://shop_admin:Sup3rS3cret!@10.12.0.7:5432/shop", "labels": [["DB_URL", "postgresql://shop_admin:Sup3rS3cret!@10.12.0.7:5432/shop"]]}
+{"text": "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U", "labels": [["JWT", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"]]}
+{"text": "고객 주민번호 900101-1234567 검증 실패", "labels": [["RRN", "900101-1234567"]]}
+{"text": "card_number: 4111-1111-1111-1111 declined", "labels": [["CARD", "4111-1111-1111-1111"]]}
+{"text": "slack webhook token xoxb-1234567890-abcdefghijkl", "labels": [["SLACK_TOKEN", "xoxb-1234567890-abcdefghijkl"]]}
+{"text": "connect timeout to 192.168.10.42:6379", "labels": [["IP", "192.168.10.42"]]}
+{"text": "smtp_password: 'Wq8#mZ2!pL'", "labels": [["SECRET", "Wq8#mZ2!pL"]]}
+{"text": "이서연님께 리포트 전달 바람 (02-555-1234)", "labels": [["NAME", "이서연"], ["PHONE", "02-555-1234"]]}
+{"text": "작성자=박지민, 요청자: 최우진", "labels": [["NAME", "박지민"], ["NAME", "최우진"]]}
+{"text": "contact: +82-10-9876-5432", "labels": [["PHONE", "+82-10-9876-5432"]]}
+{"text": "GOOGLE_MAPS_KEY=AIzaSyA1234567890abcdefghijklmnopqrstuv", "labels": [["GOOGLE_API_KEY", "AIzaSyA1234567890abcdefghijklmnopqrstuv"]]}
+{"text": "anthropic key sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345", "labels": [["API_KEY", "sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345"]]}
+{"text": "mongodb+srv://app:hunter2pass@cluster0.mongodb.net/prod", "labels": [["DB_URL", "mongodb+srv://app:hunter2pass@cluster0.mongodb.net/prod"]]}
+{"text": "사용자 정우성 로그인 실패 5회, email=woosung@example.org", "labels": [["NAME", "정우성"], ["EMAIL", "woosung@example.org"]]}
+{"text": "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAx1\n-----END RSA PRIVATE KEY-----", "labels": [["PRIVATE_KEY", "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAx1\n-----END RSA PRIVATE KEY-----"]]}
+{"text": "password = os.getenv(\"DB_PASSWORD\")", "labels": []}
+{"text": "server listening on 127.0.0.1:8000", "labels": []}
+{"text": "for i in range(1000000): total += i * 31", "labels": []}
+{"text": "AssertionError: assert 1000 == 9000", "labels": []}
+{"text": "token = request.headers.get(\"Authorization\")", "labels": []}
+{"text": "고객님 주문이 접수되었습니다. 주문번호 20261207-000123", "labels": []}
+{"text": "def get_user_name(user_id: int) -> str:", "labels": []}
+{"text": "timestamp=1796629717 elapsed_ms=1234", "labels": []}
+{"text": "api_key: ${API_KEY}", "labels": []}
+{"text": "secret_key = settings.SECRET_KEY", "labels": []}
+{"text": "Traceback: File \"/app/shop/discount.py\", line 13, in apply_discount", "labels": []}
+{"text": "관리자 페이지 접근 거부 (권한 없음)", "labels": []}

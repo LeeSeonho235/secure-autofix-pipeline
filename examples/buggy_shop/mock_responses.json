@@ -1,0 +1,4 @@
+[
+  "## ANALYSIS\n`apply_discount` returns only the discount amount (`price * percent / 100`) instead of the discounted price. It should subtract the discount from the original price.\n\n### FILE: shop/discount.py\n<<<<<<< SEARCH\n    return round(price * percent / 100)\n=======\n    return round(price * (100 - percent) / 100)\n>>>>>>> REPLACE\n",
+  "## ANALYSIS\n두 가지 버그가 있습니다. (1) `apply_discount` 가 할인 후 금액이 아니라 할인액을 반환했습니다. (2) `coupon_eligible` 은 docstring 상 기준 금액 '이상'이어야 하는데 `>` 를 사용해 경계값 50,000원이 제외되었습니다. 두 함수를 모두 수정했습니다.\n\n### FILE: shop/discount.py\n<<<<<<< SEARCH\n    return round(price * percent / 100)\n=======\n    return round(price * (100 - percent) / 100)\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    return total > COUPON_THRESHOLD\n=======\n    return total >= COUPON_THRESHOLD\n>>>>>>> REPLACE\n"
+]

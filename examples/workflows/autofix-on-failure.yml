@@ -1,0 +1,82 @@
+# 대상 레포에 넣어 쓰는 워크플로 템플릿: .github/workflows/autofix.yml 로 복사
+#
+# "CI" 워크플로가 실패하면 → 복구 에이전트 실행 → 검증된 패치로 PR 생성 (머지는 사람이 함)
+#
+# 필요한 Secrets:
+#   LLM_API_KEY   : 외부 LLM API 키 (또는 사내 보안 프록시를 쓰면 LLM_BASE_URL 만)
+# 필요한 Variables (선택):
+#   LLM_BASE_URL  : 예) https://llm-proxy.internal.example.com/v1
+#   LLM_MODEL     : 예) gpt-4o-mini
+#
+# 주의: GITHUB_TOKEN 으로 만든 PR 은 다른 워크플로를 트리거하지 않습니다.
+#       PR 에서도 CI 가 돌게 하려면 GitHub App 토큰이나 PAT 를 쓰세요.
+name: Autofix
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  autofix:
+    # 실패한 경우에만, 그리고 autofix 브랜치 자체의 실패에는 다시 반응하지 않음 (무한 루프 방지)
+    if: >
+      github.event.workflow_run.conclusion == 'failure' &&
+      !startsWith(github.event.workflow_run.head_branch, 'autofix/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install secure-autofix
+        run: pip install "git+https://github.com/${{ github.repository_owner }}/secure-autofix-pipeline.git"
+
+      - name: Build sandbox image (프로젝트 의존성 포함)
+        run: |
+          cat > /tmp/sandbox.Dockerfile <<'DOCKERFILE'
+          FROM python:3.12-slim
+          COPY requirements*.txt /tmp/req/
+          RUN pip install --no-cache-dir pytest $(ls /tmp/req/*.txt 2>/dev/null | sed 's/^/-r /') \
+           && useradd --uid 1000 -m sandbox
+          USER 1000
+          WORKDIR /workspace
+          DOCKERFILE
+          docker build -f /tmp/sandbox.Dockerfile -t secure-autofix-sandbox:py312 .
+
+      - name: Repair
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+        run: |
+          git checkout -B "${{ github.event.workflow_run.head_branch }}"
+          secure-autofix repair \
+            --repo . \
+            --test-cmd "python -m pytest -p no:cacheprovider" \
+            --llm openai \
+            --sandbox docker \
+            --max-attempts 3 \
+            --base-branch "${{ github.event.workflow_run.head_branch }}" \
+            --audit-log autofix_audit.jsonl \
+            --output autofix_result.json \
+            --create-pr
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: autofix-report
+          path: |
+            autofix_result.json
+            autofix_audit.jsonl

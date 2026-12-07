@@ -1,0 +1,246 @@
+# 🔐 Secure AutoFix Pipeline
+
+**LLM 보안 프록시 기반 PII 자동 마스킹 및 Docker 샌드박스 자율 코드 복구 CI/CD 시스템**
+
+개발자가 AI를 쓸 때 민감정보가 외부로 새지 않게 막고, AI가 고친 코드를 격리된 환경에서 검증한 뒤 PR로 올려주는 시스템입니다.
+
+```
+CI 실패 → 로그·코드 수집 → 🔒 PII 마스킹 → LLM 패치 생성 → 🔓 복원 → 🐳 Docker 테스트 → ✅ 자동 PR → 👀 사람 리뷰·머지
+                                                                       └─ 실패 시 로그 피드백 후 재시도 (횟수 제한)
+```
+
+---
+
+## 왜 필요한가
+
+| | 기존 코드 복구 도구 | 기존 PII 마스킹 도구 | **이 프로젝트** |
+|---|:---:|:---:|:---:|
+| 외부 LLM 전송 전 민감정보 마스킹 | ❌ | ✅ | ✅ |
+| 실패 원인 분석 + 패치 생성 | ✅ | ❌ | ✅ |
+| 격리 환경에서 패치 검증 | △ | ❌ | ✅ |
+| 검증된 패치만 PR (human-in-the-loop) | △ | ❌ | ✅ |
+
+보안(마스킹)과 자동화(수정·검증·PR)를 **하나의 파이프라인**으로 묶은 것이 핵심 차별점입니다.
+
+---
+
+## 아키텍처
+
+```mermaid
+flowchart LR
+    CI[CI 실패<br/>GitHub Actions] --> COL[Collector<br/>로그·관련 파일 수집]
+    COL --> GW
+
+    subgraph GW[🔒 Secure Gateway / Proxy]
+        direction TB
+        DET[탐지기<br/>Regex · Key-Value · 한국어 이름 · NER] --> MASK[마스킹<br/>홍길동 → NAME_1]
+        MASK --> LEAK{누출 검사<br/>원본 값 잔존?}
+        RESTORE[복원<br/>NAME_1 → 홍길동]
+    end
+
+    LEAK -- 통과 --> LLM[(외부 LLM)]
+    LEAK -- 차단 --> STOP[전송 중단]
+    LLM --> RESTORE
+    RESTORE --> PATCH[Patcher<br/>SEARCH/REPLACE 적용<br/>테스트 수정 금지 정책]
+    PATCH --> SBX[🐳 Docker Sandbox<br/>network none · cap-drop ALL<br/>read-only · 비루트 · 시간 제한]
+    SBX -- 실패 --> COL
+    SBX -- 통과 --> PR[자동 PR<br/>원인 분석 · diff · 테스트 결과 · 마스킹 통계]
+    PR --> HUMAN[👀 개발자 리뷰 & 머지]
+```
+
+자세한 설계와 보안 위협 모델은 [`docs/architecture.md`](docs/architecture.md) 를 참고하세요.
+
+### 구성 요소
+
+| 모듈 | 경로 | 역할 |
+|---|---|---|
+| 마스킹 엔진 | `src/secure_autofix/masking/` | PII·시크릿 탐지, 토큰 치환/복원, 세션별 토큰 저장소 |
+| 보안 프록시 | `src/secure_autofix/proxy/` | OpenAI 호환 HTTP 프록시 + 에이전트용 게이트웨이, 감사 로그 |
+| 복구 에이전트 | `src/secure_autofix/agent/` | 실패 로그 분석, 컨텍스트 수집, 패치 파싱·적용, 재시도 루프 |
+| 샌드박스 | `src/secure_autofix/sandbox/` | Docker 격리 실행 (로컬 개발용 LocalSandbox 포함) |
+| PR 생성 | `src/secure_autofix/pr/` | 브랜치·커밋·push, GitHub PR 생성, PR 본문 재마스킹 |
+| LLM 클라이언트 | `src/secure_autofix/llm/` | OpenAI 호환(OpenAI·vLLM·Ollama), Anthropic, 테스트용 Mock |
+
+---
+
+## 빠른 시작
+
+```bash
+git clone https://github.com/<YOUR_ID>/secure-autofix-pipeline.git
+cd secure-autofix-pipeline
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+pytest                    # 49개 테스트
+```
+
+### 1) 마스킹 미리보기
+
+```bash
+secure-autofix mask examples/buggy_shop/shop/config.py
+```
+```python
+# 운영 담당자: [NAME_1] ([EMAIL_1], [PHONE_1])
+PAYMENT_API_KEY = "[API_KEY_1]"
+DATABASE_URL = "[DB_URL_1]"
+```
+
+### 2) 자동 복구 데모 (API 키 없이 Mock LLM 으로)
+
+`examples/buggy_shop` 에는 버그 2개가 있는 쇼핑몰 코드와, 첫 시도는 일부만 고치고 두 번째 시도에서 완전히 고치는 Mock LLM 응답이 들어 있습니다. **재시도 루프**까지 확인할 수 있습니다.
+
+```bash
+# Docker 샌드박스 이미지 빌드 (최초 1회)
+docker build -f docker/sandbox.Dockerfile -t secure-autofix-sandbox:py312 .
+
+secure-autofix repair \
+  --repo examples/buggy_shop \
+  --test-cmd "python -m pytest -p no:cacheprovider" \
+  --llm mock --mock-responses examples/buggy_shop/mock_responses.json \
+  --sandbox docker \
+  --dry-run-pr --pr-body-out pr_body.md
+```
+```
+=== 결과: fixed (시도 2회) ===
+  #1: FAIL  마스킹={'NAME': 2, 'EMAIL': 2, 'PHONE': 2, 'API_KEY': 1, 'DB_URL': 1}
+  #2: PASS  마스킹={'NAME': 2, 'EMAIL': 2, 'PHONE': 2, 'API_KEY': 1, 'DB_URL': 1}
+
+--- 검증된 패치 ---
+-    return round(price * percent / 100)
++    return round(price * (100 - percent) / 100)
+-    return total > COUPON_THRESHOLD
++    return total >= COUPON_THRESHOLD
+```
+
+Docker 가 없으면 `--sandbox local` (격리 없음, 개발용)로 실행할 수 있습니다.
+GitHub 에서는 **Actions → Autofix Demo → Run workflow** 로 같은 데모를 돌리고 PR 본문을 Job Summary 에서 볼 수 있습니다.
+
+### 3) 실제 LLM 으로 실행
+
+```bash
+export LLM_API_KEY=sk-...           # OpenAI 호환 API
+export LLM_MODEL=gpt-4o-mini
+secure-autofix repair --repo examples/buggy_shop --test-cmd "python -m pytest" --llm openai --sandbox docker --dry-run-pr
+
+# 로컬 모델 (Ollama) — 데이터가 사외로 아예 나가지 않는 구성
+secure-autofix repair ... --llm ollama --llm-base-url http://localhost:11434/v1
+```
+
+### 4) 보안 프록시 서버 (LLM Gateway)
+
+개발자의 IDE·스크립트가 LLM 을 부를 때 base URL 만 바꾸면 모든 요청이 마스킹됩니다.
+
+```bash
+LLM_API_KEY=sk-... docker compose up -d       # 또는: secure-autofix proxy --port 8080
+export OPENAI_BASE_URL=http://localhost:8080/v1
+```
+```bash
+curl localhost:8080/v1/chat/completions -H "X-Session-Id: dev-42" -d '{
+  "model": "gpt-4o-mini",
+  "messages": [{"role":"user","content":"담당자: 홍길동, 010-1234-5678 로그 분석해줘"}]
+}'
+# 외부 LLM 에는 "담당자: [NAME_1], [PHONE_1] 로그 분석해줘" 만 전송되고
+# 응답 속 토큰은 원래 값으로 복원되어 돌아옵니다.
+```
+
+| 엔드포인트 | 설명 |
+|---|---|
+| `POST /v1/chat/completions` | OpenAI 호환. 마스킹 → 전달 → 복원 |
+| `POST /v1/mask` | 마스킹 결과 미리보기 |
+| `GET /healthz` | 헬스 체크 |
+
+`X-Session-Id` 헤더가 같으면 여러 요청에 걸쳐 같은 값이 같은 토큰을 받습니다.
+
+### 5) 내 레포의 CI 에 붙이기
+
+[`examples/workflows/autofix-on-failure.yml`](examples/workflows/autofix-on-failure.yml) 을 대상 레포의 `.github/workflows/autofix.yml` 로 복사하고 `LLM_API_KEY` 시크릿을 등록하면, `CI` 워크플로가 실패할 때마다 복구 PR 이 열립니다.
+
+---
+
+## 마스킹 대상
+
+| 엔티티 | 예시 | 탐지 방식 |
+|---|---|---|
+| `NAME` | 홍길동, 김철수님 | 문맥 규칙(담당자:, ~님) + 성씨 검증, NER 모델(선택) |
+| `PHONE` | 010-1234-5678, +82-10-…, 02-555-1234 | 정규식 |
+| `EMAIL` | user@acme.co.kr | 정규식 |
+| `RRN` | 900101-1234567 | 정규식 + 생년월일 검증 |
+| `CARD` | 4111-1111-1111-1111 | 정규식 + Luhn 체크섬 |
+| `API_KEY` / `AWS_ACCESS_KEY` / `GITHUB_TOKEN` / `SLACK_TOKEN` / `GOOGLE_API_KEY` | sk-…, AKIA…, ghp_… | 정규식 (벤더별 접두사) |
+| `JWT`, `PRIVATE_KEY`, `DB_URL` | eyJ…, -----BEGIN…, postgres://u:p@… | 정규식 |
+| `SECRET` | `password = "Wq8#mZ2!"` | 키 이름 + 엔트로피 (환경변수 참조 등은 제외) |
+| `IP` | 10.0.3.12 | 정규식 (127.0.0.1 등 허용 목록) |
+
+NER 모델 사용: `pip install -e ".[ner]"` 후 `--ner --ner-model <HuggingFace 모델>`.
+
+---
+
+## 평가
+
+```bash
+python scripts/eval_masking.py benchmarks/pii_samples.jsonl --show-errors
+```
+
+현재 포함된 32개 샘플(로그·코드·한국어 문장, 민감정보 없는 음성 샘플 12개 포함)에서:
+
+| 지표 | 값 |
+|---|---|
+| 전체 Precision / Recall / F1 | 1.00 / 1.00 / 1.00 |
+| 누출률 (민감정보 원본이 남은 샘플) | 0 / 20 |
+| 오탐률 (음성 샘플에서 마스킹 발생) | 0 / 12 |
+
+> ⚠️ 이 데이터셋은 규칙을 만들면서 함께 작성한 소규모 샘플이라 점수가 낙관적입니다. 최종 보고서에는 **별도로 수집한 테스트셋**(실제 CI 로그 형식, 한국어 이름이 문맥 없이 등장하는 경우 등)으로 다시 측정하고, NER 사용/미사용을 비교하는 것을 권장합니다. 평가 계획은 [`docs/roadmap.md`](docs/roadmap.md) 참고.
+
+---
+
+## 보안 설계 요약
+
+- **이중 차단**: 마스킹 후 전송 직전에 "토큰 저장소의 원본 값이 전송 데이터에 남아 있는지" 한 번 더 검사하고, 남아 있으면 전송을 막습니다.
+- **원본 값은 메모리에만**: 감사 로그에는 엔티티 개수와 SHA-256 지문만 기록합니다.
+- **샌드박스 격리**: `--network none`, `--cap-drop ALL`, `no-new-privileges`, `--read-only`, 비루트(uid 1000), 메모리·CPU·PID·시간 제한. 원본 레포가 아닌 **복사본**을 마운트합니다.
+- **테스트 조작 금지**: 에이전트가 테스트 파일·CI 설정을 수정하면 패치를 거부합니다 ("테스트를 지워서 통과" 방지).
+- **경로 탈출 금지**: `../`, 절대 경로, `.git/` 수정 차단.
+- **PR 본문 재마스킹**: LLM 의 원인 분석에 복원된 민감정보가 섞여도 PR 본문에는 다시 가려서 올립니다.
+- **Human-in-the-loop**: 자동 머지·배포는 하지 않습니다.
+
+---
+
+## 프로젝트 구조
+
+```
+secure-autofix-pipeline/
+├── src/secure_autofix/
+│   ├── masking/      detectors.py  masker.py  vault.py
+│   ├── proxy/        gateway.py  app.py
+│   ├── agent/        collector.py  prompts.py  patcher.py  repair_loop.py
+│   ├── sandbox/      runner.py
+│   ├── pr/           github_pr.py
+│   ├── llm/          clients.py
+│   └── cli.py
+├── tests/                      # 단위 + 통합 + Docker E2E 테스트
+├── examples/
+│   ├── buggy_shop/             # 데모용 버그 프로젝트 + Mock LLM 응답
+│   └── workflows/              # 대상 레포용 GitHub Actions 템플릿
+├── benchmarks/pii_samples.jsonl
+├── scripts/eval_masking.py
+├── docker/                     # sandbox / proxy Dockerfile
+├── docker-compose.yml
+└── docs/                       # 아키텍처, 로드맵
+```
+
+## 연결 분야
+
+- **DevSecOps** — 개발·보안·운영을 하나의 자동화 파이프라인으로
+- **LLMOps / AI 보안** — LLM Gateway, AI Guardrail
+- **자동 프로그램 수리 (APR)** — LLM 기반 패치 생성 + 테스트 기반 검증
+- **NLP (NER)** — 한국어/영어 개체명 인식으로 PII 탐지
+- **컨테이너 / 클라우드 인프라** — Docker 격리, GitHub Actions CI/CD
+
+## 한계와 향후 과제
+
+- 스트리밍 응답(`stream=true`)은 토큰이 청크 경계에서 잘릴 수 있어 아직 지원하지 않습니다.
+- 문맥 없이 등장하는 한국어 이름은 규칙으로 잡기 어렵습니다 → 한국어 NER 모델 파인튜닝이 다음 단계입니다.
+- 현재 샌드박스 기본 이미지는 Python 프로젝트 기준입니다. 다른 언어는 이미지와 `--test-cmd` 만 바꾸면 됩니다.
+
+## License
+
+MIT
