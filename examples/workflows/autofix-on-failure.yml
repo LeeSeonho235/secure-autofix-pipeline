@@ -23,9 +23,12 @@ permissions:
 
 jobs:
   autofix:
-    # 실패한 경우에만, 그리고 autofix 브랜치 자체의 실패에는 다시 반응하지 않음 (무한 루프 방지)
+    # - 실패한 경우에만
+    # - 포크에서 온 실행은 제외 (포크 코드가 쓰기 권한 토큰 · LLM 키를 가진 채 돌지 않게)
+    # - autofix 브랜치 자체의 실패에는 다시 반응하지 않음 (무한 루프 방지)
     if: >
       github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
       !startsWith(github.event.workflow_run.head_branch, 'autofix/')
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -44,7 +47,10 @@ jobs:
 
       - name: Build sandbox image (프로젝트 의존성 포함)
         run: |
-          cat > /tmp/sandbox.Dockerfile <<'DOCKERFILE'
+          # 빌드 컨텍스트는 requirements 파일만 담은 임시 폴더 (레포 전체를 이미지에 넣지 않음)
+          mkdir -p /tmp/sbx-ctx && touch /tmp/sbx-ctx/requirements.txt
+          cp requirements*.txt /tmp/sbx-ctx/ 2>/dev/null || true
+          cat > /tmp/sbx-ctx/Dockerfile <<'DOCKERFILE'
           FROM python:3.12-slim
           COPY requirements*.txt /tmp/req/
           RUN pip install --no-cache-dir pytest $(ls /tmp/req/*.txt 2>/dev/null | sed 's/^/-r /') \
@@ -52,7 +58,7 @@ jobs:
           USER 1000
           WORKDIR /workspace
           DOCKERFILE
-          docker build -f /tmp/sandbox.Dockerfile -t secure-autofix-sandbox:py312 .
+          docker build -t secure-autofix-sandbox:py312 /tmp/sbx-ctx
 
       - name: Repair
         env:
@@ -60,15 +66,17 @@ jobs:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
+          # 외부 입력(브랜치 이름 등)은 ${{ }} 로 쉘에 직접 넣지 않고 환경 변수로 넘긴다 (쉘 인젝션 방지)
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
-          git checkout -B "${{ github.event.workflow_run.head_branch }}"
+          git checkout -B "$HEAD_BRANCH"
           secure-autofix repair \
             --repo . \
             --test-cmd "python -m pytest -p no:cacheprovider" \
             --llm openai \
             --sandbox docker \
             --max-attempts 3 \
-            --base-branch "${{ github.event.workflow_run.head_branch }}" \
+            --base-branch "$HEAD_BRANCH" \
             --audit-log autofix_audit.jsonl \
             --output autofix_result.json \
             --create-pr

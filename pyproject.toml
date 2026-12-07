@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "secure-autofix"
-version = "0.1.0"
+version = "0.2.0"
 description = "LLM 보안 프록시 기반 PII 자동 마스킹 및 Docker 샌드박스 자율 코드 복구 CI/CD 시스템"
 readme = "README.md"
 requires-python = ">=3.10"

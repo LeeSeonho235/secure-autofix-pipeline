@@ -25,6 +25,7 @@ class GatewayResponse:
     raw_response: str               # 외부 LLM 의 원 응답 (토큰 상태)
     entity_counts: dict[str, int] = field(default_factory=dict)
     unknown_tokens: list[str] = field(default_factory=list)
+    leftover_tokens: int = 0        # LLM 이 모양을 바꿔 복원하지 못한 토큰 수
     latency_ms: float = 0.0
 
 
@@ -80,11 +81,14 @@ class SecureGateway:
         restored, unknown = Masker.unmask(raw, vault)
         latency = (time.perf_counter() - t0) * 1000
 
+        leftover = Masker.leftover(restored, vault)
         if unknown:
-            log.warning("LLM 응답에 vault 에 없는 토큰이 있음: %s", unknown)
+            log.warning("LLM 응답에 vault 에 없는 토큰이 있음: %d개", len(unknown))
+        if leftover:
+            log.warning("모양이 바뀌어 복원하지 못한 토큰 %d개", leftover)
         self.audit.write({
             "ts": time.time(), "session": session_id, "entities": counts,
             "vault_size": len(vault), "fingerprints": vault.fingerprints(),
-            "unknown_tokens": unknown, "latency_ms": round(latency, 1),
+            "unknown_tokens": len(unknown), "leftover_tokens": leftover, "latency_ms": round(latency, 1),
         })
-        return GatewayResponse(restored, masked, raw, counts, unknown, latency)
+        return GatewayResponse(restored, masked, raw, counts, unknown, leftover, latency)

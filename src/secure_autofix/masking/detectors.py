@@ -4,6 +4,7 @@
 - RegexDetector : 형식이 정해진 값 (전화번호, 이메일, API 키, 토큰, 주민번호 등)
 - KeyValueSecretDetector : `password = "..."` 처럼 키 이름으로 시크릿을 추정
 - KoreanNameContextDetector : "담당자: 홍길동" 같은 문맥 기반 한국어 이름 탐지
+- KnownNamesDetector : 미리 아는 이름 목록(팀원 · git 작성자 등)과 일치하면 문맥 없이도 탐지
 - NERDetector : HuggingFace NER 모델 (선택, `pip install .[ner]`)
 """
 
@@ -84,11 +85,15 @@ DEFAULT_PATTERNS: list[Pattern] = [
     Pattern("DB_URL", re.compile(
         r"\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp)://[^\s:@/]+:[^\s@/]+@[^\s\"']+")),
     Pattern("EMAIL", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
-    Pattern("RRN", re.compile(r"(?<!\d)\d{6}-?[1-4]\d{6}(?!\d)"), validator=_rrn_ok),
+    # 주민등록번호(뒷자리 1-4) + 외국인등록번호(5-8)
+    Pattern("RRN", re.compile(r"(?<!\d)\d{6}-?[1-8]\d{6}(?!\d)"), validator=_rrn_ok),
+    Pattern("BEARER", re.compile(r"(?i)\bBearer\s+([A-Za-z0-9._~+/=-]{16,})"), group=1),
+    # 임의 스킴 URL 의 비밀번호 부분 (예: https 주소의 user:pass@ 부분). DB 스킴은 위 DB_URL 이 통째로 잡는다
+    Pattern("URL_CREDENTIAL", re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s:@/]+:([^\s@/]+)@"), group=1),
     Pattern("CARD", re.compile(r"(?<!\d)(?:\d{4}[- ]?){3}\d{1,4}(?!\d)"), validator=_luhn_ok),
     Pattern("PHONE", re.compile(
         r"(?<![\d-])(?:\+82[- ]?|0)1[016789][- .]?\d{3,4}[- .]?\d{4}(?![\d-])")),
-    Pattern("PHONE", re.compile(r"(?<![\d-])0(?:2|[3-6][1-5])[- .]?\d{3,4}[- .]?\d{4}(?![\d-])"), score=0.9),
+    Pattern("PHONE", re.compile(r"(?<![\d-])0(?:2|[3-6][1-5]|70)[- .]?\d{3,4}[- .]?\d{4}(?![\d-])"), score=0.9),
     Pattern("IP", re.compile(
         r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b"), score=0.8),
 ]
@@ -131,7 +136,7 @@ _KV_SECRET = re.compile(
     r"""(?ix)
     (?P<key>[A-Za-z0-9_.\-]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[A-Za-z0-9_.\-]*)
     \s*["']?\s*(?:=|:|=>)\s*
-    (?P<q>["']?)(?P<value>[^\s"'`,;)]{6,})(?P=q)
+    (?P<q>["']?)(?P<value>[^\s"'`,;)}\]]{6,})(?P=q)
     """
 )
 
@@ -139,7 +144,7 @@ _KV_SECRET = re.compile(
 _NON_SECRET_VALUE = re.compile(
     r"""(?ix)^(
         os\.environ.* | os\.getenv.* | getenv.* | process\.env.* | env\(.* |
-        \$\{?[A-Z_]+\}? | <[^>]+> | \[[A-Z_]+_\d+\] |
+        \$\{.* | \$[A-Z_]+ | <[^>]+> | \[[A-Z_]+_\d+_[0-9a-f]{6}\] |
         none | null | true | false | changeme | example | xxx+ | \*+ |
         self\..* | settings\..* | config\..*
     )$"""
@@ -158,8 +163,14 @@ class KeyValueSecretDetector:
             value = m.group("value")
             if _NON_SECRET_VALUE.match(value):
                 continue
-            # 함수 호출/속성 접근처럼 보이는 값은 코드이므로 제외
-            if re.match(r"^[A-Za-z_][\w.]*\(", value) or re.fullmatch(r"[a-z_][a-z0-9_]*", value):
+            # 코드로 보이는 값은 제외: 함수 호출 f(…), 타입 표기 dict[…] / set[…], 속성 접근 res.tokens
+            if re.match(r"^[A-Za-z_][\w.]*[(\[]", value) or re.fullmatch(r"[a-z_]\w*(?:\.[a-z_]\w*)+", value):
+                continue
+            if value in {"int", "str", "bytes", "bool", "float", "dict", "list", "set", "tuple", "Any"}:
+                continue
+            # 따옴표 없는 순수 소문자 식별자만 변수명으로 간주 (password=user_pw).
+            # hunter2hunter2 처럼 숫자가 섞인 값은 비밀번호일 수 있으므로 검사 대상에 남긴다
+            if not m.group("q") and re.fullmatch(r"[a-z_]+", value):
                 continue
             if shannon_entropy(value) < self.min_entropy:
                 continue
@@ -202,6 +213,56 @@ class KoreanNameContextDetector:
                     continue
                 spans.append(Span(m.start("name"), m.end("name"), "NAME", name, score, self.name))
         return spans
+
+
+# ---------------------------------------------------------------------------
+# 알려진 이름 목록 (Teamproject_6 의 연락처 기반 가리기에서 가져온 아이디어)
+# ---------------------------------------------------------------------------
+
+
+class KnownNamesDetector:
+    """이름 목록과 정확히 일치하는 부분을 NAME 으로 탐지한다.
+
+    문맥 규칙은 "담당자: 홍길동" 처럼 앞에 단서가 있어야 하지만, CI 로그나 코드 주석에는
+    이름만 덩그러니 나오는 경우가 많다. 팀원 · git 커밋 작성자 이름을 미리 알면 그대로 잡을 수 있다.
+    - 긴 이름부터 비교 (김민준이 김민보다 먼저)
+    - 한글 이름은 앞뒤가 다른 한글이 아닐 때만 (이민준 안의 민준은 제외, 민준님은 포함)
+    - 영문 이름은 단어 경계, 대소문자 무시
+    """
+
+    name = "known_names"
+
+    def __init__(self, names: Iterable[str], min_len: int = 2):
+        uniq = sorted({n.strip() for n in names if n and len(n.strip()) >= min_len}, key=len, reverse=True)
+        self.names = uniq
+        parts = []
+        for n in uniq:
+            if re.fullmatch(r"[가-힣]+", n):
+                parts.append(rf"(?<![가-힣]){re.escape(n)}")
+            else:
+                parts.append(rf"(?<![\w]){re.escape(n)}(?![\w])")
+        self._re = re.compile("|".join(parts), re.IGNORECASE) if parts else None
+
+    @classmethod
+    def from_file(cls, path: str) -> KnownNamesDetector:
+        lines = open(path, encoding="utf-8").read().splitlines()  # noqa: SIM115
+        return cls(line.split("#", 1)[0] for line in lines)
+
+    @classmethod
+    def from_git(cls, repo: str = ".") -> KnownNamesDetector:
+        """git 커밋 작성자 이름 (봇 계정 제외)."""
+        import subprocess
+        try:
+            out = subprocess.run(["git", "-C", repo, "log", "--format=%an"], capture_output=True,
+                                 text=True, timeout=30).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            return cls([])
+        return cls(n for n in set(out.splitlines()) if "[bot]" not in n and "bot" != n.lower())
+
+    def detect(self, text: str) -> list[Span]:
+        if not self._re:
+            return []
+        return [Span(m.start(), m.end(), "NAME", m.group(0), 0.95, self.name) for m in self._re.finditer(text)]
 
 
 # ---------------------------------------------------------------------------
@@ -255,8 +316,12 @@ class NERDetector:
         return spans
 
 
-def default_detectors(use_ner: bool = False, ner_model: str | None = None) -> list[Detector]:
+def default_detectors(use_ner: bool = False, ner_model: str | None = None,
+                      known_names: Iterable[str] = ()) -> list[Detector]:
     dets: list[Detector] = [RegexDetector(), KeyValueSecretDetector(), KoreanNameContextDetector()]
+    names = list(known_names)
+    if names:
+        dets.append(KnownNamesDetector(names))
     if use_ner:
         dets.append(NERDetector(model=ner_model) if ner_model else NERDetector())
     return dets

@@ -14,6 +14,8 @@ from typing import Protocol
 
 import httpx
 
+from . import egress
+
 Messages = list[dict[str, str]]
 
 
@@ -25,16 +27,18 @@ class OpenAICompatibleClient:
     """OpenAI Chat Completions 호환 API (OpenAI, Azure 호환 게이트웨이, vLLM, Ollama 등)."""
 
     def __init__(self, base_url: str | None = None, api_key: str | None = None,
-                 model: str | None = None, timeout: float = 120.0):
+                 model: str | None = None, timeout: float = 120.0,
+                 transport: httpx.BaseTransport | None = None):
         self.base_url = (base_url or os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
         self.api_key = api_key or os.getenv("LLM_API_KEY", "")
         self.model = model or os.getenv("LLM_MODEL", "gpt-4o-mini")
         self.timeout = timeout
+        self._http = httpx.Client(timeout=timeout, transport=transport,
+                                  event_hooks=egress.hooks(self.base_url))
 
     def raw_chat(self, payload: dict) -> dict:
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
-        r = httpx.post(f"{self.base_url}/chat/completions", json=payload,
-                       headers=headers, timeout=self.timeout)
+        r = self._http.post(f"{self.base_url}/chat/completions", json=payload, headers=headers)
         r.raise_for_status()
         return r.json()
 
@@ -48,22 +52,26 @@ class OpenAICompatibleClient:
 class AnthropicClient:
     """Anthropic Messages API."""
 
+    API_URL = "https://api.anthropic.com/v1/messages"
+
     def __init__(self, api_key: str | None = None, model: str | None = None,
-                 max_tokens: int = 4096, timeout: float = 120.0):
+                 max_tokens: int = 4096, timeout: float = 120.0,
+                 transport: httpx.BaseTransport | None = None):
         self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY", "")
         self.model = model or os.getenv("LLM_MODEL", "claude-sonnet-5-5")
         self.max_tokens = max_tokens
         self.timeout = timeout
+        self._http = httpx.Client(timeout=timeout, transport=transport,
+                                  event_hooks=egress.hooks(self.API_URL))
 
     def complete(self, messages: Messages, **kwargs) -> str:
         system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
         convo = [m for m in messages if m["role"] != "system"]
-        r = httpx.post(
-            "https://api.anthropic.com/v1/messages",
+        r = self._http.post(
+            self.API_URL,
             headers={"x-api-key": self.api_key, "anthropic-version": "2023-06-01"},
             json={"model": self.model, "max_tokens": self.max_tokens, "system": system,
                   "messages": convo},
-            timeout=self.timeout,
         )
         r.raise_for_status()
         return "".join(b.get("text", "") for b in r.json()["content"])

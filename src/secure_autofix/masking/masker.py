@@ -9,12 +9,15 @@ from dataclasses import dataclass, field
 from .detectors import Detector, Span, default_detectors
 from .vault import TokenVault
 
-TOKEN_RE = re.compile(r"\[([A-Z][A-Z_]*?)_(\d+)\]")
+TOKEN_RE = re.compile(r"\[([A-Z][A-Z_]*?)_(\d+)_([0-9a-f]{6})\]")
+# LLM 이 토큰 모양을 바꿔서(괄호 빠짐, 공백, 소문자) 되돌리지 못한 흔적. Teamproject_6 의 LEFTOVER 검사에서 가져온 아이디어
+LEFTOVER_RE = re.compile(r"(?i)\[?\b[A-Z][A-Z_]*?[_ ]\d+[_ ][0-9a-f]{6}\b\]?")
 
 # 엔티티 우선순위: 겹칠 때 더 민감/구체적인 것을 선택
 ENTITY_PRIORITY = {
     "PRIVATE_KEY": 100, "AWS_ACCESS_KEY": 95, "GITHUB_TOKEN": 95, "API_KEY": 95,
-    "SLACK_TOKEN": 95, "GOOGLE_API_KEY": 95, "JWT": 90, "DB_URL": 90, "SECRET": 85,
+    "SLACK_TOKEN": 95, "GOOGLE_API_KEY": 95, "JWT": 90, "DB_URL": 90, "BEARER": 90,
+    "URL_CREDENTIAL": 90, "SECRET": 85,
     "RRN": 80, "CARD": 80, "EMAIL": 70, "PHONE": 70, "NAME": 60, "IP": 50,
     "ORG": 40, "LOCATION": 40,
 }
@@ -89,3 +92,8 @@ class Masker:
             return value
 
         return TOKEN_RE.sub(repl, text), unknown
+
+    @staticmethod
+    def leftover(text: str, vault: TokenVault) -> int:
+        """복원 후에도 남은 '토큰처럼 생긴' 조각 수. 이 세션의 태그가 들어간 것만 센다 (값은 반환하지 않음)."""
+        return sum(1 for m in LEFTOVER_RE.finditer(text) if vault.tag in m.group(0).lower())

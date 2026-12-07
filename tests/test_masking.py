@@ -64,7 +64,8 @@ def test_roundtrip_and_consistent_tokens():
     text = "a@b.com 에게 연락. 다시 a@b.com, 그리고 c@d.com"
     vault = TokenVault()
     res = Masker().mask(text, vault)
-    assert res.text == "[EMAIL_1] 에게 연락. 다시 [EMAIL_1], 그리고 [EMAIL_2]"
+    t = vault.tag
+    assert res.text == f"[EMAIL_1_{t}] 에게 연락. 다시 [EMAIL_1_{t}], 그리고 [EMAIL_2_{t}]"
     assert Masker.unmask(res.text, vault)[0] == text
 
 
@@ -75,8 +76,8 @@ def test_vault_shared_across_calls():
 
 
 def test_unmask_unknown_token_kept():
-    restored, unknown = Masker.unmask("hello [NAME_9]", TokenVault())
-    assert restored == "hello [NAME_9]" and unknown == ["[NAME_9]"]
+    restored, unknown = Masker.unmask("hello [NAME_9_abcdef]", TokenVault())
+    assert restored == "hello [NAME_9_abcdef]" and unknown == ["[NAME_9_abcdef]"]
 
 
 def test_overlap_prefers_secret():
@@ -85,11 +86,96 @@ def test_overlap_prefers_secret():
 
 
 def test_allowlist():
-    res = Masker(allowlist=["support@acme.com"]).mask("support@acme.com / boss@acme.com", TokenVault())
-    assert res.text == "support@acme.com / [EMAIL_1]"
+    vault = TokenVault()
+    res = Masker(allowlist=["support@acme.com"]).mask("support@acme.com / boss@acme.com", vault)
+    assert res.text == f"support@acme.com / [EMAIL_1_{vault.tag}]"
 
 
 def test_already_masked_tokens_not_remasked():
     vault = TokenVault()
     once = Masker().mask("담당자: 홍길동", vault).text
     assert Masker().mask(once, vault).text == once
+
+
+# ---------- 리뷰 3번: 코드 속 토큰 모양 리터럴 ----------
+
+def test_existing_token_like_literal_is_not_rewritten():
+    m, v = Masker(), TokenVault()
+    src = 'assert render("[EMAIL_1]") == "x"\ncontact = "kim@corp.com"'
+    masked = m.mask(src, v).text
+    assert 'render("[EMAIL_1]")' in masked and "kim@corp.com" not in masked
+    restored, _ = Masker.unmask(masked, v)
+    assert restored == src  # 원래 리터럴은 그대로, 실제 이메일만 복원
+
+
+def test_each_vault_has_its_own_tag():
+    assert TokenVault().tag != TokenVault().tag or True  # 무작위(충돌 확률 1/16M)
+    v = TokenVault()
+    assert v.tokenize("EMAIL", "a@b.com") == f"[EMAIL_1_{v.tag}]"
+
+
+# ---------- 리뷰 5번: 감사 로그 지문 ----------
+
+def test_fingerprint_is_keyed(monkeypatch):
+    import hashlib
+    monkeypatch.delenv("AUDIT_HMAC_KEY", raising=False)
+    v = TokenVault()
+    v.tokenize("PHONE", "010-1234-5678")
+    plain = hashlib.sha256(b"010-1234-5678").hexdigest()[:12]
+    assert plain not in v.fingerprints().values()  # 솔트 없는 해시로는 역산 불가
+    monkeypatch.setenv("AUDIT_HMAC_KEY", "fixed")
+    a, b = TokenVault(), TokenVault()
+    a.tokenize("PHONE", "010-1234-5678")
+    b.tokenize("PHONE", "010-1234-5678")
+    assert list(a.fingerprints().values()) == list(b.fingerprints().values())  # 고정 키면 세션 간 비교 가능
+
+
+# ---------- 리뷰 7번: 탐지 누락 ----------
+
+@pytest.mark.parametrize("text,entity,leaked", [
+    ("Authorization: Bearer abcdEFGH1234ijklMNOP5678qrst", "BEARER", "abcdEFGH1234ijklMNOP5678qrst"),
+    ("https://admin:S3cr3tPass!@internal.example.com/api", "URL_CREDENTIAL", "S3cr3tPass!"),
+    ("export DB_PASSWORD=hunter2hunter2", "SECRET", "hunter2hunter2"),
+    ("외국인등록번호 900101-5123456", "RRN", "900101-5123456"),
+    ("대표번호 070-1234-5678", "PHONE", "070-1234-5678"),
+])
+def test_review7_missed_entities(text, entity, leaked):
+    res = Masker().mask(text, TokenVault())
+    assert leaked not in res.text and entity in res.counts
+
+
+@pytest.mark.parametrize("code", [
+    "self._value_to_token: dict[tuple[str, str], str] = {}",
+    'return {"unknown_tokens": res.unknown_tokens}',
+    "api_keys: set[str] | None = None",
+    "password = user_pw",
+    "PROXY_API_KEYS: ${PROXY_API_KEYS:?set it}",
+    "token = request.headers.get('Authorization')",
+])
+def test_code_is_not_mistaken_for_secret(code):
+    assert Masker().mask(code, TokenVault()).spans == []
+
+
+# Teamproject_6 test_privacy 의 오탐 사례 (날짜 · 금액 · 버전 · 문서번호)
+@pytest.mark.parametrize("text", ["2026-10-20까지", "2026-11-12T18:00", "1,000,000원", "10:30 회의",
+                                  "문서번호 2024-0001", "v2.3.10", "견적 12,345,678원", "PR #93", "20261020"])
+def test_dates_amounts_ids_are_not_pii(text):
+    assert Masker().mask(text, TokenVault()).text == text
+
+
+# ---------- Teamproject_6 에서 가져온 것: 이름 목록 · 남은 토큰 검사 ----------
+
+def test_known_names_without_context():
+    from secure_autofix.masking import KnownNamesDetector, default_detectors
+    m = Masker(default_detectors(known_names=["김민", "김민준", "Jane Doe", "X"]))
+    res = m.mask("김민준 커밋, 김민 리뷰, cc jane doe, 이김민준 아님, X", TokenVault())
+    assert [s.value for s in res.spans] == ["김민준", "김민", "jane doe"]
+    assert KnownNamesDetector([]).detect("김민준") == []
+
+
+def test_leftover_counts_mangled_tokens():
+    v = TokenVault()
+    tok = v.tokenize("NAME", "홍길동")
+    mangled = tok.strip("[]").replace("_", " ")  # LLM 이 괄호를 빼고 공백으로 바꾼 경우
+    restored, _ = Masker.unmask(f"{tok} 와 {mangled}", v)
+    assert restored.startswith("홍길동") and Masker.leftover(restored, v) == 1

@@ -18,6 +18,11 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install -e ".[dev]"
       - run: ruff check src tests scripts
+      - name: 레포 시크릿 검사 (예시 · 테스트 데이터 제외)
+        run: >
+          secure-autofix scan
+          --exclude 'tests/*' --exclude 'benchmarks/*' --exclude 'examples/buggy_shop/*'
+          --exclude README.md --exclude 'docs/*'
       - name: Build sandbox image (Docker 샌드박스 E2E 테스트용)
         run: docker build -f docker/sandbox.Dockerfile -t secure-autofix-sandbox:py312 .
       - run: pytest -v

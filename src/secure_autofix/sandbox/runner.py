@@ -11,6 +11,7 @@ LocalSandbox
 
 from __future__ import annotations
 
+import logging
 import os
 import shutil
 import subprocess
@@ -110,7 +111,10 @@ class LocalSandbox:
     def run(self, workdir: Path, command: str) -> SandboxResult:
         mount = copy_workspace(Path(workdir))
         t0 = time.perf_counter()
-        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+        # GITHUB_TOKEN · LLM_API_KEY 등 비밀값이 든 환경 변수를 LLM 이 만든 코드에 넘기지 않는다
+        safe = ("PATH", "HOME", "LANG", "LC_ALL", "PYTHONPATH", "VIRTUAL_ENV", "TMPDIR")
+        env = {k: os.environ[k] for k in safe if k in os.environ}
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
         try:
             p = subprocess.run(command, shell=True, cwd=mount, capture_output=True, text=True,
                                timeout=self.timeout_s, env=env)
@@ -129,5 +133,10 @@ def build_sandbox(kind: str, **kwargs) -> Sandbox:
     if kind == "local":
         return LocalSandbox(timeout_s=kwargs.get("timeout_s", 300))
     if kind == "auto":
-        return DockerSandbox(**kwargs) if DockerSandbox.available() else LocalSandbox()
+        if DockerSandbox.available():
+            return DockerSandbox(**kwargs)
+        if os.getenv("CI"):
+            raise RuntimeError("CI 에서는 격리 없는 LocalSandbox 로 폴백하지 않습니다 (Docker 필요)")
+        logging.getLogger(__name__).warning("Docker 없음 → 격리 없는 LocalSandbox 로 실행합니다 (개발용)")
+        return LocalSandbox(timeout_s=kwargs.get("timeout_s", 300))
     raise ValueError(f"알 수 없는 샌드박스: {kind}")

@@ -16,14 +16,24 @@ from pathlib import Path
 
 from .agent import PatchPolicy, RepairAgent
 from .llm import build_client
-from .masking import Masker, TokenVault, default_detectors
+from .masking import KnownNamesDetector, Masker, TokenVault, default_detectors
 from .proxy.gateway import SecureGateway
 from .sandbox import build_sandbox
 
 
+def _known_names(args) -> list[str]:
+    names: list[str] = []
+    if getattr(args, "names_file", None):
+        names += KnownNamesDetector.from_file(args.names_file).names
+    if getattr(args, "names_from_git", False):
+        names += KnownNamesDetector.from_git(getattr(args, "repo", ".")).names
+    return names
+
+
 def _masker(args) -> Masker:
     allow = [a.strip() for a in (args.allowlist or "").split(",") if a.strip()]
-    return Masker(default_detectors(use_ner=args.ner, ner_model=args.ner_model), allowlist=allow)
+    return Masker(default_detectors(use_ner=args.ner, ner_model=args.ner_model,
+                                    known_names=_known_names(args)), allowlist=allow)
 
 
 def cmd_proxy(args) -> int:
@@ -68,11 +78,17 @@ def cmd_repair(args) -> int:
         print("\n--- 검증된 패치 ---\n" + result.diff)
 
     if args.output:
+        # 결과 파일은 CI 아티팩트로 올라가 다른 사람이 받을 수 있으므로 PR 본문처럼 다시 가린다
+        redactor = _masker(args)
+
+        def red(text: str) -> str:
+            return redactor.mask(text, TokenVault()).text
+
         Path(args.output).write_text(json.dumps({
             "status": result.status, "session": result.session_id,
-            "attempts": [{"n": a.number, "passed": a.passed, "analysis": a.analysis,
-                          "error": a.error[-2000:], "masked": a.masked_entities} for a in result.attempts],
-            "diff": result.diff,
+            "attempts": [{"n": a.number, "passed": a.passed, "analysis": red(a.analysis),
+                          "error": red(a.error[-2000:]), "masked": a.masked_entities} for a in result.attempts],
+            "diff": red(result.diff),
         }, ensure_ascii=False, indent=2), encoding="utf-8")
 
     if result.fixed and (args.create_pr or args.dry_run_pr):
@@ -91,6 +107,17 @@ def cmd_repair(args) -> int:
     return 0 if result.status in ("fixed", "already_passing") else 1
 
 
+def cmd_scan(args) -> int:
+    from .scan import scan_repo
+    findings = scan_repo(Path(args.repo).resolve(), staged=args.staged, exclude=args.exclude)
+    for f in findings:
+        print(f)
+    blocked = [f for f in findings if f.block]
+    print(f"\n막음 {len(blocked)}건, 경고 {len(findings) - len(blocked)}건"
+          + ("  (가짜 값이면 줄 끝에 pii-ok 를 적으세요)" if blocked else ""))
+    return 1 if blocked else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="secure-autofix")
     ap.add_argument("-v", "--verbose", action="store_true")
@@ -100,10 +127,12 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--ner", action="store_true", help="NER 모델 탐지 사용 (pip install .[ner])")
         p.add_argument("--ner-model", default=None)
         p.add_argument("--allowlist", default="", help="마스킹하지 않을 값 (쉼표 구분)")
+        p.add_argument("--names-file", default=None, help="항상 가릴 이름 목록 파일 (한 줄에 하나)")
+        p.add_argument("--names-from-git", action="store_true", help="git 커밋 작성자 이름도 가림")
         p.add_argument("--audit-log", default=None, help="감사 로그 JSONL 경로")
 
     p = sub.add_parser("proxy", help="OpenAI 호환 보안 프록시 실행")
-    p.add_argument("--host", default="0.0.0.0")
+    p.add_argument("--host", default="127.0.0.1", help="외부에 열려면 0.0.0.0 (PROXY_API_KEYS 필수)")
     p.add_argument("--port", type=int, default=8080)
     p.add_argument("--llm", default=os.getenv("LLM_PROVIDER", "openai"))
     p.add_argument("--mock-responses", default=None)
@@ -114,6 +143,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("file")
     masking_opts(p)
     p.set_defaults(func=cmd_mask)
+
+    p = sub.add_parser("scan", help="레포의 시크릿 · 개인정보 검사 (커밋 전 훅 · CI)")
+    p.add_argument("--repo", default=".")
+    p.add_argument("--staged", action="store_true", help="스테이징된 파일만")
+    p.add_argument("--exclude", action="append", default=[], help="제외할 경로 glob (여러 번 지정 가능)")
+    p.set_defaults(func=cmd_scan)
 
     p = sub.add_parser("repair", help="실패한 테스트 자동 복구")
     p.add_argument("--repo", default=".")

@@ -30,3 +30,12 @@
 {"text": "secret_key = settings.SECRET_KEY", "labels": []}
 {"text": "Traceback: File \"/app/shop/discount.py\", line 13, in apply_discount", "labels": []}
 {"text": "관리자 페이지 접근 거부 (권한 없음)", "labels": []}
+{"text": "Authorization: Bearer abcdEFGH1234ijklMNOP5678qrst", "labels": [["BEARER", "abcdEFGH1234ijklMNOP5678qrst"]]}
+{"text": "curl https://admin:S3cr3tPass!@internal.example.com/api", "labels": [["URL_CREDENTIAL", "S3cr3tPass!"]]}
+{"text": "export DB_PASSWORD=hunter2hunter2", "labels": [["SECRET", "hunter2hunter2"]]}
+{"text": "외국인등록번호 900101-5123456 확인 필요", "labels": [["RRN", "900101-5123456"]]}
+{"text": "대표번호 070-1234-5678 로 문의", "labels": [["PHONE", "070-1234-5678"]]}
+{"text": "self._value_to_token: dict[tuple[str, str], str] = {}", "labels": []}
+{"text": "return {\"unknown_tokens\": res.unknown_tokens}", "labels": []}
+{"text": "견적 12,345,678원, 문서번호 2024-0001, v2.3.10", "labels": []}
+{"text": "마감 2026-11-12T18:00, 10:30 회의", "labels": []}

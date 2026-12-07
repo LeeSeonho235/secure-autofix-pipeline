@@ -1,17 +1,21 @@
 # 사내 보안 프록시 배포 예시
-#   LLM_API_KEY=... docker compose up -d
-#   개발자 도구는 OPENAI_BASE_URL=http://localhost:8080/v1 로 설정
+#   PROXY_API_KEYS=<팀원별 키, 쉼표 구분> LLM_API_KEY=... docker compose up -d
+#   개발자 도구: OPENAI_BASE_URL=http://localhost:8080/v1, OPENAI_API_KEY=<발급받은 프록시 키>
 services:
   proxy:
     build:
       context: .
       dockerfile: docker/proxy.Dockerfile
-    ports: ["8080:8080"]
+    # 기본은 이 컴퓨터에서만 접속 가능. 사내망에 열려면 앞의 127.0.0.1 을 지우고 방화벽으로 제한
+    ports: ["127.0.0.1:8080:8080"]
     environment:
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
       LLM_API_KEY: ${LLM_API_KEY}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      PROXY_API_KEYS: ${PROXY_API_KEYS:?PROXY_API_KEYS 를 설정하세요}
       PROXY_USE_NER: ${PROXY_USE_NER:-0}
+      EGRESS_MODE: ${EGRESS_MODE:-allowlist}
+      AUDIT_HMAC_KEY: ${AUDIT_HMAC_KEY:-}
     volumes:
       - audit:/tmp/audit
     read_only: true

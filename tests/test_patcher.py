@@ -75,3 +75,24 @@ def test_search_not_found_and_ambiguous(repo):
 def test_no_edits():
     with pytest.raises(PatchError):
         apply_edits(None, [])
+
+
+# ---------- 리뷰 4번: 테스트 보호 우회 ----------
+
+@pytest.mark.parametrize("path", ["conftest.py", "pkg/conftest.py", "pytest.ini", "pyproject.toml", "setup.cfg",
+                                  "tox.ini", "shop/test_x.py", "Tests/test_a.py", "shop\\test_x.py",
+                                  "pkg/tests/helpers.py", "web/app.spec.js", "package.json"])
+def test_protected_paths(repo, path):
+    with pytest.raises(PatchError, match="보호된"):
+        PatchPolicy().check(path)
+
+
+@pytest.mark.parametrize("path", ["pkg/math.py", "src/contest.py", "shop/testing_utils.py"])
+def test_normal_paths_allowed(path):
+    PatchPolicy().check(path)
+
+
+def test_fuzzy_match_ambiguous_is_rejected(repo):
+    (repo / "pkg/dup2.py").write_text("x = 1  \ny = 2\nx = 1\ny = 2\n")
+    with pytest.raises(PatchError, match="여러 번"):
+        apply_edits(repo, [Edit("pkg/dup2.py", "x = 1 \ny = 2 ", "x = 3")])

@@ -8,8 +8,9 @@ SYSTEM_PROMPT = """You are an automated program repair agent running inside a CI
 You receive a failing build/test log and the relevant source files. Find the root cause and
 produce the smallest correct fix.
 
-Some values are redacted with placeholders like [NAME_1], [EMAIL_2], [API_KEY_1].
-Treat them as opaque literals: keep them exactly as-is, never invent new placeholders,
+Some values are redacted with placeholders like [NAME_1_a3f9c2], [EMAIL_2_a3f9c2], [API_KEY_1_a3f9c2].
+Treat them as opaque literals: copy them character-for-character (brackets and suffix included),
+never invent new placeholders,
 and never try to guess the original values.
 
 Rules:

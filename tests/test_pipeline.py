@@ -49,7 +49,7 @@ def test_full_repair_with_retry(repo):
     outbound = llm.all_outbound_text()
     for raw in RAW_SECRETS:
         assert raw not in outbound, f"원본 민감정보가 외부로 전송됨: {raw}"
-    assert "[API_KEY_1]" in outbound and "[DB_URL_1]" in outbound
+    assert re.search(r"\[API_KEY_1_[0-9a-f]{6}\]", outbound) and re.search(r"\[DB_URL_1_[0-9a-f]{6}\]", outbound)
     # 2번째 시도 프롬프트에는 1번째 실패 피드백이 들어 있다
     assert "Previous attempt #1 FAILED" in llm.calls[1][-1]["content"]
 
@@ -58,7 +58,7 @@ def test_patch_with_tokens_is_restored(repo):
     """LLM 이 마스킹 토큰이 포함된 줄을 수정해도, 복원 후 원본 파일에 정확히 적용된다."""
     def llm_fn(messages):
         user = messages[-1]["content"]
-        token = re.search(r"문의: 담당자 (\[NAME_\d+\])", user).group(1)
+        token = re.search(r"문의: 담당자 (\[NAME_\d+_[0-9a-f]{6}\])", user).group(1)
         return (
             "## ANALYSIS\nfix\n\n### FILE: shop/discount.py\n"
             f"<<<<<<< SEARCH\n문의: 담당자 {token} (\n=======\n문의: 담당자 {token} [tel] (\n>>>>>>> REPLACE\n"
@@ -101,7 +101,7 @@ def test_pr_body_redacts_secrets(repo):
     from secure_autofix.masking import Masker
     body = render_pr_body(result, TEST_CMD, Masker())
     assert "sk-proj-Xq9fK2mLp8RtZ4vN7bW1cY6dH3jE5gA0" not in body
-    assert "[API_KEY_1]" in body and "자동 코드 복구 PR" in body and "5 passed" in body
+    assert re.search(r"\[API_KEY_1_[0-9a-f]{6}\]", body) and "자동 코드 복구 PR" in body and "5 passed" in body
 
 
 def test_docker_command_hardening():
@@ -120,3 +120,73 @@ def test_docker_sandbox_end_to_end(repo):
         pytest.skip("샌드박스 이미지 없음 (docker/sandbox.Dockerfile 로 빌드)")
     result = RepairAgent(SecureGateway(scripted()), DockerSandbox(timeout_s=120), TEST_CMD).run(repo)
     assert result.fixed and result.final.sandbox.backend == "docker"
+
+
+# ---------- 리뷰 9번: LLM 호출 오류 ----------
+
+def test_llm_error_does_not_abort_loop(repo):
+    import httpx
+    responses = json.loads((DEMO / "mock_responses.json").read_text(encoding="utf-8"))
+    state = {"n": 0}
+
+    def flaky(messages):
+        state["n"] += 1
+        if state["n"] == 1:
+            raise httpx.ReadTimeout("timeout")
+        return responses[1]
+
+    result = RepairAgent(SecureGateway(ScriptedLLM(flaky)), LocalSandbox(), TEST_CMD, max_attempts=3).run(repo)
+    assert result.fixed and len(result.attempts) == 2
+    assert result.attempts[0].error == "LLM 호출 실패: ReadTimeout"
+
+
+# ---------- 리뷰 8번: 샌드박스 환경 변수 · 폴백 ----------
+
+def test_local_sandbox_hides_secrets(tmp_path, monkeypatch):
+    monkeypatch.setenv("GITHUB_TOKEN", "ghs_should_not_leak")
+    monkeypatch.setenv("LLM_API_KEY", "sk-should-not-leak")
+    r = LocalSandbox().run(tmp_path, 'python -c "import os;print(sorted(os.environ))"')
+    assert "GITHUB_TOKEN" not in r.output and "LLM_API_KEY" not in r.output
+
+
+def test_auto_sandbox_refuses_unisolated_fallback_in_ci(monkeypatch):
+    from secure_autofix.sandbox import build_sandbox
+    monkeypatch.setattr(DockerSandbox, "available", staticmethod(lambda *a: False))
+    monkeypatch.setenv("CI", "true")
+    with pytest.raises(RuntimeError):
+        build_sandbox("auto")
+    monkeypatch.delenv("CI")
+    assert isinstance(build_sandbox("auto", timeout_s=7), LocalSandbox)
+    assert build_sandbox("auto", timeout_s=7).timeout_s == 7
+
+
+# ---------- 리뷰 5번: 결과 JSON 재마스킹 ----------
+
+def test_cli_output_json_is_redacted(repo, tmp_path):
+    from secure_autofix.cli import main
+    leak = ("## ANALYSIS\nKey sk-proj-Xq9fK2mLp8RtZ4vN7bW1cY6dH3jE5gA0 담당자: 김민준\n\n"
+            + "### FILE:" + json.loads((DEMO / "mock_responses.json").read_text(encoding="utf-8"))[1].split("### FILE:", 1)[1])
+    responses = tmp_path / "resp.json"
+    responses.write_text(json.dumps([leak]), encoding="utf-8")
+    out = tmp_path / "result.json"
+    code = main(["repair", "--repo", str(repo), "--test-cmd", TEST_CMD, "--llm", "mock",
+                 "--mock-responses", str(responses), "--sandbox", "local", "--output", str(out)])
+    data = out.read_text(encoding="utf-8")
+    assert code == 0
+    assert "sk-proj-Xq9fK2mLp8RtZ4vN7bW1cY6dH3jE5gA0" not in data and "김민준" not in data
+
+
+# ---------- Teamproject_6 에서 가져온 것: 레포 시크릿 검사 ----------
+
+def test_scan_finds_secret_and_respects_marker(tmp_path):
+    import subprocess
+
+    from secure_autofix.scan import scan_repo
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "a.py").write_text('KEY = "sk-proj-abcDEF1234567890abcdefXYZ"\n'
+                                   'FAKE = "sk-proj-zzzzzzzzzzzzzzzzzzzzzzzz"  # pii-ok\n'
+                                   'mail = "dev@example.com"\n')
+    subprocess.run(["git", "-C", str(tmp_path), "add", "."], check=True)
+    findings = scan_repo(tmp_path)
+    assert [(f.line, f.entity, f.block) for f in findings] == [(1, "API_KEY", True)]
+    assert "abcDEF" not in str(findings[0])  # 앞 4글자만 출력

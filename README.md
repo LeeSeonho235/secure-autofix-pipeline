@@ -70,7 +70,7 @@ git clone https://github.com/<YOUR_ID>/secure-autofix-pipeline.git
 cd secure-autofix-pipeline
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                    # 49개 테스트
+pytest                    # 111개 테스트
 ```
 
 ### 1) 마스킹 미리보기
@@ -79,9 +79,18 @@ pytest                    # 49개 테스트
 secure-autofix mask examples/buggy_shop/shop/config.py
 ```
 ```python
-# 운영 담당자: [NAME_1] ([EMAIL_1], [PHONE_1])
-PAYMENT_API_KEY = "[API_KEY_1]"
-DATABASE_URL = "[DB_URL_1]"
+# 운영 담당자: [NAME_1_3fa9c1] ([EMAIL_1_3fa9c1], [PHONE_1_3fa9c1])
+PAYMENT_API_KEY = "[API_KEY_1_3fa9c1]"
+DATABASE_URL = "[DB_URL_1_3fa9c1]"
+```
+
+토큰 끝의 6자리(`3fa9c1`)는 세션마다 무작위로 바뀝니다. 원래 코드에 `"[EMAIL_1]"` 같은 문자열이 있어도 실제 값의 토큰과 겹치지 않게 하기 위해서입니다.
+
+팀원 이름처럼 미리 아는 이름은 문맥 없이도 가릴 수 있습니다.
+
+```bash
+secure-autofix mask --names-file team_names.txt some.log   # 한 줄에 이름 하나
+secure-autofix repair ... --names-from-git                   # git 커밋 작성자 이름 자동 수집
 ```
 
 ### 2) 자동 복구 데모 (API 키 없이 Mock LLM 으로)
@@ -130,15 +139,20 @@ secure-autofix repair ... --llm ollama --llm-base-url http://localhost:11434/v1
 개발자의 IDE·스크립트가 LLM 을 부를 때 base URL 만 바꾸면 모든 요청이 마스킹됩니다.
 
 ```bash
-LLM_API_KEY=sk-... docker compose up -d       # 또는: secure-autofix proxy --port 8080
+# 1) 관리자: 팀원별 프록시 키를 만들어 설정 (키가 없으면 모든 요청을 거부합니다)
+PROXY_API_KEYS=$(openssl rand -hex 24),$(openssl rand -hex 24) LLM_API_KEY=sk-... docker compose up -d
+
+# 2) 개발자: 주소와 키만 바꾸면 됨 (OpenAI SDK 는 OPENAI_API_KEY 를 Authorization: Bearer 로 보냄)
 export OPENAI_BASE_URL=http://localhost:8080/v1
+export OPENAI_API_KEY=<발급받은 프록시 키>
 ```
 ```bash
-curl localhost:8080/v1/chat/completions -H "X-Session-Id: dev-42" -d '{
+curl localhost:8080/v1/chat/completions -H "Authorization: Bearer $OPENAI_API_KEY" \
+  -H "Content-Type: application/json" -H "X-Session-Id: dev-42" -d '{
   "model": "gpt-4o-mini",
   "messages": [{"role":"user","content":"담당자: 홍길동, 010-1234-5678 로그 분석해줘"}]
 }'
-# 외부 LLM 에는 "담당자: [NAME_1], [PHONE_1] 로그 분석해줘" 만 전송되고
+# 외부 LLM 에는 "담당자: [NAME_1_…], [PHONE_1_…] 로그 분석해줘" 만 전송되고
 # 응답 속 토큰은 원래 값으로 복원되어 돌아옵니다.
 ```
 
@@ -148,7 +162,10 @@ curl localhost:8080/v1/chat/completions -H "X-Session-Id: dev-42" -d '{
 | `POST /v1/mask` | 마스킹 결과 미리보기 |
 | `GET /healthz` | 헬스 체크 |
 
-`X-Session-Id` 헤더가 같으면 여러 요청에 걸쳐 같은 값이 같은 토큰을 받습니다.
+`X-Session-Id` 헤더가 같으면 여러 요청에 걸쳐 같은 값이 같은 토큰을 받습니다. 세션은 **프록시 키별로 분리**되므로 다른 사람이 세션 ID 를 알아도 내 원본 값을 꺼낼 수 없습니다.
+
+- `messages` 외에는 `model`, `temperature`, `max_tokens` 같은 숫자 · 설정 필드만 통과시킵니다. `tools`, `response_format` 처럼 자유 텍스트가 들어가는 필드는 마스킹을 지원하기 전까지 400 으로 거부합니다.
+- `EGRESS_MODE=local_only` 로 두면 LLM 클라이언트가 사설망 · localhost 외의 주소로는 아예 요청을 보내지 못합니다 (Ollama · vLLM 사내 운영 시 "외부 전송 0건" 보장). 송신 건수는 `/healthz` 에서 볼 수 있습니다.
 
 ### 5) 내 레포의 CI 에 붙이기
 
@@ -160,14 +177,16 @@ curl localhost:8080/v1/chat/completions -H "X-Session-Id: dev-42" -d '{
 
 | 엔티티 | 예시 | 탐지 방식 |
 |---|---|---|
-| `NAME` | 홍길동, 김철수님 | 문맥 규칙(담당자:, ~님) + 성씨 검증, NER 모델(선택) |
+| `NAME` | 홍길동, 김철수님 | 문맥 규칙(담당자:, ~님) + 성씨 검증, 이름 목록(`--names-file`, `--names-from-git`), NER 모델(선택) |
 | `PHONE` | 010-1234-5678, +82-10-…, 02-555-1234 | 정규식 |
 | `EMAIL` | user@acme.co.kr | 정규식 |
-| `RRN` | 900101-1234567 | 정규식 + 생년월일 검증 |
+| `RRN` | 900101-1234567, 외국인등록번호 900101-5123456 | 정규식 + 생년월일 검증 |
 | `CARD` | 4111-1111-1111-1111 | 정규식 + Luhn 체크섬 |
 | `API_KEY` / `AWS_ACCESS_KEY` / `GITHUB_TOKEN` / `SLACK_TOKEN` / `GOOGLE_API_KEY` | sk-…, AKIA…, ghp_… | 정규식 (벤더별 접두사) |
 | `JWT`, `PRIVATE_KEY`, `DB_URL` | eyJ…, -----BEGIN…, postgres://u:p@… | 정규식 |
-| `SECRET` | `password = "Wq8#mZ2!"` | 키 이름 + 엔트로피 (환경변수 참조 등은 제외) |
+| `SECRET` | `password = "Wq8#mZ2!"`, `export DB_PASSWORD=hunter2hunter2` | 키 이름 + 엔트로피 (환경변수 참조 · 타입 표기 · 속성 접근 등 코드는 제외) |
+| `BEARER` | `Authorization: Bearer abcd…` | 정규식 |
+| `URL_CREDENTIAL` | `https://admin:비밀번호@host` 의 비밀번호 | 정규식 (DB 주소는 `DB_URL` 이 통째로) |
 | `IP` | 10.0.3.12 | 정규식 (127.0.0.1 등 허용 목록) |
 
 NER 모델 사용: `pip install -e ".[ner]"` 후 `--ner --ner-model <HuggingFace 모델>`.
@@ -180,24 +199,30 @@ NER 모델 사용: `pip install -e ".[ner]"` 후 `--ner --ner-model <HuggingFace
 python scripts/eval_masking.py benchmarks/pii_samples.jsonl --show-errors
 ```
 
-현재 포함된 32개 샘플(로그·코드·한국어 문장, 민감정보 없는 음성 샘플 12개 포함)에서:
+현재 포함된 41개 샘플(로그·코드·한국어 문장, 민감정보 없는 음성 샘플 16개 포함)에서:
 
 | 지표 | 값 |
 |---|---|
 | 전체 Precision / Recall / F1 | 1.00 / 1.00 / 1.00 |
-| 누출률 (민감정보 원본이 남은 샘플) | 0 / 20 |
-| 오탐률 (음성 샘플에서 마스킹 발생) | 0 / 12 |
+| 누출률 (민감정보 원본이 남은 샘플) | 0 / 25 |
+| 오탐률 (음성 샘플에서 마스킹 발생) | 0 / 16 |
 
-> ⚠️ 이 데이터셋은 규칙을 만들면서 함께 작성한 소규모 샘플이라 점수가 낙관적입니다. 최종 보고서에는 **별도로 수집한 테스트셋**(실제 CI 로그 형식, 한국어 이름이 문맥 없이 등장하는 경우 등)으로 다시 측정하고, NER 사용/미사용을 비교하는 것을 권장합니다. 평가 계획은 [`docs/roadmap.md`](docs/roadmap.md) 참고.
+> ⚠️ 이 데이터셋은 규칙을 만들면서 함께 작성한 소규모 샘플이라 점수가 낙관적입니다. 실제로 외부 코드 리뷰에서 이 샘플에 없던 누락 4건(Bearer 토큰, URL 비밀번호, 숫자 섞인 비밀번호, 외국인등록번호)이 나왔고, 규칙을 고친 뒤 그 사례를 샘플에 추가했습니다. 최종 보고서에는 **별도로 수집한 테스트셋**(실제 CI 로그 형식, 한국어 이름이 문맥 없이 등장하는 경우 등)으로 다시 측정하고, NER 사용/미사용을 비교하는 것을 권장합니다. 평가 계획은 [`docs/roadmap.md`](docs/roadmap.md) 참고.
 
 ---
 
 ## 보안 설계 요약
 
-- **이중 차단**: 마스킹 후 전송 직전에 "토큰 저장소의 원본 값이 전송 데이터에 남아 있는지" 한 번 더 검사하고, 남아 있으면 전송을 막습니다.
-- **원본 값은 메모리에만**: 감사 로그에는 엔티티 개수와 SHA-256 지문만 기록합니다.
+- **전송 직전 재확인**: 마스킹 후 "이미 탐지한 원본 값이 전송 데이터에 남아 있는지" 한 번 더 확인하고, 남아 있으면 전송을 막습니다. 탐지기가 **처음부터 놓친 값은 이 검사로도 잡지 못합니다** (탐지 정확도가 근본 한계).
+- **프록시 인증**: 팀원별 키가 없으면 401. 세션 토큰 저장소는 키별로 분리.
+- **외부 송신 허용 목록**: LLM 클라이언트는 설정한 LLM 주소 외에는 요청을 보내지 못합니다 (`EGRESS_MODE`).
+- **원본 값은 메모리에만**: 감사 로그에는 엔티티 개수와 키를 섞은 HMAC 지문만 기록합니다 (솔트 없는 해시는 전화번호처럼 경우의 수가 적은 값이 역산되므로).
+- **아티팩트 재마스킹**: PR 본문뿐 아니라 결과 JSON(`--output`)도 다시 가린 뒤 저장합니다.
+- **레포 시크릿 검사**: `secure-autofix scan` 으로 커밋 · CI 단계에서 키 · 토큰이 레포에 들어가는 것 자체를 막습니다. 찾은 값은 앞 4글자만 출력하고, 일부러 넣은 가짜 값은 줄 끝에 `pii-ok` 를 적습니다.
 - **샌드박스 격리**: `--network none`, `--cap-drop ALL`, `no-new-privileges`, `--read-only`, 비루트(uid 1000), 메모리·CPU·PID·시간 제한. 원본 레포가 아닌 **복사본**을 마운트합니다.
-- **테스트 조작 금지**: 에이전트가 테스트 파일·CI 설정을 수정하면 패치를 거부합니다 ("테스트를 지워서 통과" 방지).
+- **테스트 조작 금지**: 에이전트가 테스트 파일 · `conftest.py` · CI 설정 · 테스트 실행 설정(`pytest.ini`, `pyproject.toml`, `setup.cfg`, `package.json` 등)을 수정하면 패치를 거부합니다 ("테스트를 지우거나 skip 해서 통과" 방지). 대소문자 · 경로 구분자 차이로 우회할 수 없습니다. 대신 **의존성 버그는 에이전트가 고칠 수 없다**는 트레이드오프가 있습니다.
+- **샌드박스 환경 변수 차단**: 패치된 코드는 `GITHUB_TOKEN`, `LLM_API_KEY` 등을 볼 수 없습니다. CI 에서는 Docker 가 없을 때 격리 없는 실행으로 넘어가지 않습니다.
+- **CI 워크플로 보안**: 포크에서 온 실행은 무시하고, 브랜치 이름 같은 외부 입력은 쉘에 직접 넣지 않고 환경 변수로 넘깁니다 (쉘 인젝션 방지).
 - **경로 탈출 금지**: `../`, 절대 경로, `.git/` 수정 차단.
 - **PR 본문 재마스킹**: LLM 의 원인 분석에 복원된 민감정보가 섞여도 PR 본문에는 다시 가려서 올립니다.
 - **Human-in-the-loop**: 자동 머지·배포는 하지 않습니다.
@@ -214,7 +239,8 @@ secure-autofix-pipeline/
 │   ├── agent/        collector.py  prompts.py  patcher.py  repair_loop.py
 │   ├── sandbox/      runner.py
 │   ├── pr/           github_pr.py
-│   ├── llm/          clients.py
+│   ├── llm/          clients.py  egress.py
+│   ├── scan.py       # 레포 시크릿 검사
 │   └── cli.py
 ├── tests/                      # 단위 + 통합 + Docker E2E 테스트
 ├── examples/
@@ -227,6 +253,10 @@ secure-autofix-pipeline/
 └── docs/                       # 아키텍처, 로드맵
 ```
 
+## 감사의 말
+
+이름 목록 기반 가리기, 외부 송신 허용 목록, 복원되지 않은 토큰 검사, 레포 시크릿 검사(`pii-ok` 표시)는 [Teamproject_6 (CNE)](https://github.com/dlwodns/Teamproject_6) 의 개인정보 가리기 · 송신 제한 설계를 참고해 이 프로젝트에 맞게 다시 구현했습니다.
+
 ## 연결 분야
 
 - **DevSecOps** — 개발·보안·운영을 하나의 자동화 파이프라인으로
@@ -237,8 +267,9 @@ secure-autofix-pipeline/
 
 ## 한계와 향후 과제
 
-- 스트리밍 응답(`stream=true`)은 토큰이 청크 경계에서 잘릴 수 있어 아직 지원하지 않습니다.
-- 문맥 없이 등장하는 한국어 이름은 규칙으로 잡기 어렵습니다 → 한국어 NER 모델 파인튜닝이 다음 단계입니다.
+- 스트리밍 응답(`stream=true`)과 `tools` · `response_format` 필드는 아직 지원하지 않습니다.
+- 마스킹은 탐지한 것만 가립니다. 탐지기가 놓친 값은 그대로 나갑니다 (레포 시크릿 검사 · 이름 목록으로 보완).
+- 문맥 없이 등장하고 이름 목록에도 없는 한국어 이름은 규칙으로 잡기 어렵습니다 → 한국어 NER 모델 파인튜닝이 다음 단계입니다.
 - 현재 샌드박스 기본 이미지는 Python 프로젝트 기준입니다. 다른 언어는 이미지와 `--test-cmd` 만 바꾸면 됩니다.
 
 ## License

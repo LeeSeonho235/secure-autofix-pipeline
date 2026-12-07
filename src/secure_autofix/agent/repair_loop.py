@@ -12,6 +12,8 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import httpx
+
 from ..masking import TokenVault
 from ..proxy.gateway import SecureGateway
 from ..sandbox import Sandbox, SandboxResult
@@ -109,6 +111,12 @@ class RepairAgent:
                 attempt.error = f"보안 게이트웨이가 전송을 차단함: {e}"
                 result.status = "blocked"
                 return result
+            except (httpx.HTTPError, KeyError, ValueError) as e:
+                # 타임아웃 · 429 · 응답 형식 오류 한 번으로 전체를 끝내지 않고 다음 시도로 넘어간다
+                attempt.error = f"LLM 호출 실패: {type(e).__name__}"
+                log.warning("시도 %d: %s", n, attempt.error)
+                history.append({"attempt": n, "diff": "", "error": attempt.error})
+                continue
             attempt.masked_entities = resp.entity_counts
             parsed = parse_response(resp.text)
             attempt.analysis = parsed.analysis

@@ -68,8 +68,16 @@ def parse_response(text: str) -> ParsedResponse:
 class PatchPolicy:
     """에이전트가 '테스트를 지워서 통과시키는' 꼼수를 쓰지 못하게 막는 정책."""
 
-    protected_globs: tuple[str, ...] = ("tests/*", "test/*", "*/tests/*", "test_*.py", "*_test.py",
-                                        "*_test.go", "*.test.ts", "*.spec.ts", ".github/*", "*.lock")
+    protected_globs: tuple[str, ...] = (
+        "tests/*", "test/*", "*/tests/*", "*/test/*",
+        "test_*.py", "*/test_*.py", "*_test.py", "*/*_test.py", "conftest.py", "*/conftest.py",
+        "*_test.go", "*.test.ts", "*.spec.ts", "*.test.js", "*.spec.js",
+        ".github/*", "*.lock",
+        # 테스트 실행 방식 자체를 바꿀 수 있는 설정 파일 (skip · -k 필터 · addopts 로 우회 방지).
+        # 트레이드오프: 의존성 버그(pyproject.toml, package.json)는 에이전트가 고칠 수 없다.
+        "pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml", "noxfile.py",
+        "package.json", "jest.config.*", "vitest.config.*",
+    )
     allow_test_edits: bool = False
     max_files: int = 10
 
@@ -77,22 +85,29 @@ class PatchPolicy:
         p = Path(path)
         if p.is_absolute() or ".." in p.parts or (p.parts and p.parts[0] == ".git"):
             raise PatchError(f"허용되지 않는 경로: {path}")
-        if not self.allow_test_edits and any(fnmatch.fnmatch(path, g) for g in self.protected_globs):
+        # 대소문자 · 역슬래시 차이로 우회하지 못하게 정규화한 뒤 비교 (Tests/test_a.py, shop\\test_x.py)
+        norm = path.replace("\\", "/").lower()
+        if not self.allow_test_edits and any(fnmatch.fnmatchcase(norm, g) for g in self.protected_globs):
             raise PatchError(f"보호된 파일 수정 시도 (테스트/CI 설정): {path}")
 
 
 def _fuzzy_find(content: str, search: str) -> tuple[int, int] | None:
-    """줄 끝 공백/들여쓰기 차이를 허용하는 2차 매칭."""
+    """줄 끝 공백/들여쓰기 차이를 허용하는 2차 매칭. 여러 곳과 일치하면 PatchError (정확 일치와 같은 규칙)."""
     c_lines = content.split("\n")
     s_lines = [s.rstrip() for s in search.split("\n")]
     n = len(s_lines)
     norm = [line.rstrip() for line in c_lines]
-    for i in range(len(c_lines) - n + 1):
-        if norm[i:i + n] == s_lines or [x.strip() for x in norm[i:i + n]] == [s.strip() for s in s_lines]:
-            start = sum(len(line) + 1 for line in c_lines[:i])
-            end = start + sum(len(line) + 1 for line in c_lines[i:i + n]) - 1
-            return start, end
-    return None
+    stripped = [s.strip() for s in s_lines]
+    hits = [i for i in range(len(c_lines) - n + 1)
+            if norm[i:i + n] == s_lines or [x.strip() for x in norm[i:i + n]] == stripped]
+    if not hits:
+        return None
+    if len(hits) > 1:
+        raise PatchError("SEARCH 블록이 공백 무시 비교에서 여러 번 일치합니다 (더 넓은 문맥 필요)")
+    i = hits[0]
+    start = sum(len(line) + 1 for line in c_lines[:i])
+    end = start + sum(len(line) + 1 for line in c_lines[i:i + n]) - 1
+    return start, end
 
 
 def apply_edits(repo: Path, edits: list[Edit], policy: PatchPolicy | None = None) -> dict[str, tuple[str, str]]:
