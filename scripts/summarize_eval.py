@@ -1,0 +1,38 @@
+"""eval_repair.py 결과(results.json 여러 개)를 docs/evaluation.md 표 형식의 마크다운으로 묶는다.
+
+    python scripts/summarize_eval.py eval_out/*/results.json
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+
+def condition(s: dict) -> str:
+    if not s.get("fake_pii"):
+        return "기본 (마스킹 ON)"
+    return "가짜 PII + 마스킹 " + ("ON" if s.get("masking") == "on" else "OFF")
+
+
+def main(paths: list[str]) -> int:
+    rows = []
+    for p in paths:
+        s = json.loads(Path(p).read_text(encoding="utf-8"))["summary"]
+        k = s["k"]
+        rows.append(
+            f"| {s['date']} | {s['model']} | {condition(s)} | {s['bugs']} | {k} | {s['pass@1']:.3f} | "
+            f"{s.get(f'pass@{k}', 0):.3f} | {s['avg_attempts_when_fixed']} | {s['avg_seconds']}s | "
+            f"{s['total_in_tokens']:,} / {s['total_out_tokens']:,} | (토큰 × 단가) | {s['p0_rejections']} | "
+            f"{s.get('canary_detections', 0)} | {s.get('risky_code_blocks', 0)} | "
+            f"{s['structured_verification_runs']}/{s['runs']} | {s.get('llm_errors', 0)} |")
+    print("| 날짜 | 모델 | 조건 | 버그 | k | pass@1 | pass@k | 평균 시도 | 평균 시간 | 입력/출력 토큰 | 비용 | "
+          "p0_rejections | 카나리 감지 | 위험 코드 차단 | 구조화 검증 | LLM 오류 |")
+    print("|" + "---|" * 16)
+    print("\n".join(sorted(rows)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

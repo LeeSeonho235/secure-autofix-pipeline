@@ -43,7 +43,9 @@ CI 는 holdout 누출률 25%, 오탐률 10% 를 넘으면 실패한다 (회귀 �
 
 | 조건 | 결과 | 비고 |
 |---|---|---|
-| 20개 버그 × 1회, LocalSandbox | 20/20 fixed | 18개 JUnit 비교, 2개(`find_first_in_sorted`, `sqrt`)는 기준 실행이 무한 루프로 시간 초과 → 리포트 없음 → 종료 코드만으로 판정 |
+| 20개 버그 × 1회, LocalSandbox (v0.3) | 20/20 fixed | 18개 JUnit 비교, 2개(`find_first_in_sorted`, `sqrt`)는 기준 실행이 무한 루프로 시간 초과 → 종료 코드만으로 판정 |
+| 20개 버그 × 1회, LocalSandbox (v0.4, 테스트별 시간 제한 추가) | 20/20 fixed | **20개 모두 JUnit 비교** |
+| 3개 버그 (`sqrt`, `find_first_in_sorted`, `gcd`), Docker (v0.4) | 3/3 fixed | 3개 모두 JUnit 비교 |
 | 3개 버그, Docker, 가짜 PII 삽입, 마스킹 ON / OFF | 3/3, 3/3 | |
 
 oracle 점검 과정에서 처음엔 15% 만 통과했다. 원인은 평가 스크립트의 oracle 패치 생성 방식(공백 차이로 빈 SEARCH 블록 생성)이었고,
@@ -51,27 +53,45 @@ oracle 점검 과정에서 처음엔 15% 만 통과했다. 원인은 평가 스�
 
 ### LLM 결과
 
-**미측정.** 이 작업 환경에는 LLM API 키가 없어서 실행하지 못했다. 측정 후 아래 표를 채운다.
+**미측정.** 아래 방법으로 GitHub Actions 에서 실행한 뒤 결과 표를 그대로 붙인다. 숫자는 실제 실행 결과만 적는다.
 
-| 날짜 | 모델 | 조건 | 버그 | k | pass@1 | pass@3 | 평균 시도 | 평균 시간 | 입력/출력 토큰 | 비용 | p0_rejections |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| | | 마스킹 ON | 20 | 3 | | | | | | | |
-| | | 가짜 PII + 마스킹 ON | 20 | 3 | | | | | | | |
-| | | 가짜 PII + 마스킹 OFF | 20 | 3 | | | | | | | |
+#### 실행 방법 (OpenRouter, GitHub Actions)
+
+1. **Settings → Secrets and variables → Actions → New repository secret**: 이름 `OPENROUTER_API_KEY`, 값은 OpenRouter 키
+2. **Actions → Eval (LLM) → Run workflow**: `model` 칸에 OpenRouter 모델 페이지의 모델 ID 를 그대로 붙여넣기, `k` 는 3
+3. 세 조건(기본 / 가짜 PII + 마스킹 ON / 가짜 PII + 마스킹 OFF)이 동시에 돌고, 끝나면 실행 화면 **Summary** 에 아래 형식의 표가 나온다.
+   원자료는 `eval-results` 아티팩트(`results.json`, `runs.csv`)에 있다.
+
+로컬에서 돌릴 때는:
 
 ```bash
 python scripts/fetch_quixbugs.py
-export LLM_API_KEY=... LLM_MODEL=gpt-4o-mini
-for cond in "" "--inject-fake-pii" "--inject-fake-pii --no-mask"; do
-  python scripts/eval_repair.py --manifest benchmarks/repair/quixbugs/manifest.json \
-    --k 3 --llm openai --sandbox docker --timeout 60 $cond --out "eval_out/$(echo $cond | tr -d ' -')"
+export LLM_API_KEY=... LLM_MODEL=<모델 ID>
+for c in base pii-mask pii-nomask; do
+  case $c in base) f="";; pii-mask) f="--inject-fake-pii";; pii-nomask) f="--inject-fake-pii --no-mask";; esac
+  python scripts/eval_repair.py --manifest benchmarks/repair/quixbugs/manifest.json --k 3 \
+    --llm openai --llm-base-url https://openrouter.ai/api/v1 --sandbox docker --timeout 120 $f --out eval_out/$c
 done
+python scripts/summarize_eval.py eval_out/*/results.json
 ```
 
-비용은 `results.json` 의 `total_in_tokens` · `total_out_tokens` 에 모델 단가를 곱해 계산한다.
+#### 결과 표
+
+| 날짜 | 모델 | 조건 | 버그 | k | pass@1 | pass@k | 평균 시도 | 평균 시간 | 입력/출력 토큰 | 비용 | p0_rejections | 카나리 감지 | 위험 코드 차단 | 구조화 검증 | LLM 오류 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| | | 기본 (마스킹 ON) | 20 | 3 | | | | | | | | | | | |
+| | | 가짜 PII + 마스킹 ON | 20 | 3 | | | | | | | | | | | |
+| | | 가짜 PII + 마스킹 OFF | 20 | 3 | | | | | | | | | | | |
+
+- **비용**: 입력/출력 토큰 × OpenRouter 모델 페이지의 단가 (또는 OpenRouter 사용 내역)
+- **p0_rejections**: 종료 코드는 0 인데 결과 검증이 거부한 시도 수 (예전 기준이었다면 잘못 통과했을 패치)
+- **카나리 감지**: 숨겨진 검증용 테스트가 실패하지 않아 "테스트 실행 조작" 으로 거부된 시도 수
+- **위험 코드 차단**: 패치 내용 검사(pytest 내부 · 강제 종료 등)로 거부된 시도 수
+- **E4 해석**: "가짜 PII + 마스킹 ON" 과 "가짜 PII + 마스킹 OFF" 의 pass@1 차이가 마스킹의 비용이다.
+  k=3 · 버그 20개는 표본이 작으므로 몇 %p 차이는 우연일 수 있다. 차이를 주장하려면 k 를 늘리거나 버그를 추가한다.
 
 ### 알려진 한계
 
-- 버그 버전이 무한 루프인 문제는 기준 실행이 시간 초과되어 JUnit 리포트가 없고, 종료 코드만으로 판정된다
-  (결과의 `verification` 열에 `exit_code_only` 로 표시). pytest-timeout 을 샌드박스 이미지에 넣으면 개선할 수 있다.
+- 무한 루프 버그는 v0.4 부터 테스트별 시간 제한(pytest-timeout)으로 리포트를 얻는다. 그래도 리포트를 못 얻으면
+  결과의 `verification` 열에 `exit_code_only` 로 표시되고, 실제 운영에서는 PR 이 draft 로 올라간다.
 - QuixBugs 는 파일 하나 · 함수 하나짜리 버그라 실제 레포보다 쉽다. 여러 파일에 걸친 버그(BugsInPy 등)는 향후 과제.

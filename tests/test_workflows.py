@@ -12,7 +12,7 @@ import yaml
 
 ROOT = Path(__file__).parent.parent
 WORKFLOWS = [ROOT / ".github/workflows/ci.yml", ROOT / ".github/workflows/demo.yml",
-             ROOT / "examples/workflows/autofix-on-failure.yml"]
+             ROOT / "examples/workflows/autofix-on-failure.yml", ROOT / ".github/workflows/eval.yml"]
 DEMO = ROOT / "examples" / "buggy_shop"
 
 
@@ -114,3 +114,12 @@ def test_bundle_with_protected_path_is_rejected(tmp_path):
 def test_create_pr_without_bundle_is_noop(tmp_path):
     from secure_autofix.cli import main
     assert main(["create-pr", "--bundle", str(tmp_path / "none"), "--repo", str(tmp_path)]) == 0
+
+
+def test_eval_workflow_key_only_in_eval_step():
+    wf = yaml.safe_load(WORKFLOWS[3].read_text())
+    assert "secrets" not in json.dumps(wf["jobs"]["eval"].get("env", {}))
+    eval_steps = [s for s in wf["jobs"]["eval"]["steps"] if "secrets." in json.dumps(s)]
+    assert [s["name"] for s in eval_steps] == ["Run eval"]
+    assert wf["permissions"] == {"contents": "read"}
+    assert "secrets." not in json.dumps(wf["jobs"]["summary"])

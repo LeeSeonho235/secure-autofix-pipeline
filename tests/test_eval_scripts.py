@@ -57,3 +57,20 @@ def test_no_mask_really_sends_raw_values(tmp_path):
     llm = ScriptedLLM(["x"])
     SecureGateway(llm, Masker(detectors=[])).chat([{"role": "user", "content": eval_repair.FAKE_PII_HEADER}])
     assert "minjun.kim@acme-shop.co.kr" in llm.all_outbound_text()
+
+
+def test_summarize_eval_table(tmp_path, capsys):
+    import summarize_eval
+    for name, pii, mask in [("a", False, "on"), ("b", True, "on"), ("c", True, "off")]:
+        d = tmp_path / name
+        d.mkdir()
+        (d / "results.json").write_text(json.dumps({"summary": {
+            "date": "2026-12-09", "model": "m", "fake_pii": pii, "masking": mask, "bugs": 20, "k": 3,
+            "pass@1": 0.5, "pass@3": 0.7, "avg_attempts_when_fixed": 1.4, "avg_seconds": 12.0,
+            "total_in_tokens": 1000, "total_out_tokens": 200, "p0_rejections": 1, "canary_detections": 0,
+            "risky_code_blocks": 2, "structured_verification_runs": 60, "runs": 60, "llm_errors": 0}}))
+    assert summarize_eval.main([str(p) for p in sorted(tmp_path.glob("*/results.json"))]) == 0
+    out = capsys.readouterr().out
+    for cond in ("기본 (마스킹 ON)", "가짜 PII + 마스킹 ON", "가짜 PII + 마스킹 OFF"):
+        assert cond in out
+    assert "| 0.500 | 0.700 |" in out
