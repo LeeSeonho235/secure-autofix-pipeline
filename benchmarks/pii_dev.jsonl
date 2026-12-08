@@ -39,3 +39,13 @@
 {"text": "return {\"unknown_tokens\": res.unknown_tokens}", "labels": []}
 {"text": "견적 12,345,678원, 문서번호 2024-0001, v2.3.10", "labels": []}
 {"text": "마감 2026-11-12T18:00, 10:30 회의", "labels": []}
+{"text": "계좌번호 110-123-456789 로 입금", "labels": [["BANK_ACCOUNT", "110-123-456789"]]}
+{"text": "Authorization: Basic YWRtaW46c2VjcmV0cGFzcw==", "labels": [["BASIC_AUTH", "YWRtaW46c2VjcmV0cGFzcw=="]]}
+{"text": "고객 이메일 user@example.com 으로 발송", "labels": [["EMAIL", "user@example.com"]]}
+{"text": "reviewer 박지훈 approved", "labels": [["NAME", "박지훈"]]}
+{"text": "고객 정보 조회 실패", "labels": []}
+{"text": "담당자: 이메일 확인 필요", "labels": []}
+{"text": "user＠example.com", "labels": [["EMAIL", "user＠example.com"]]}
+{"text": "주소: 서울시 강남구 테헤란로 123", "labels": [["ADDRESS", "서울시 강남구 테헤란로 123"]]}
+{"text": "passport M12345678", "labels": [["PASSPORT", "M12345678"]]}
+{"text": "assert user.name == '김민수'", "labels": [["NAME", "김민수"]]}

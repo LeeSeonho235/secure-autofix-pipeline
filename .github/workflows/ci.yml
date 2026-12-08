@@ -26,5 +26,8 @@ jobs:
       - name: Build sandbox image (Docker 샌드박스 E2E 테스트용)
         run: docker build -f docker/sandbox.Dockerfile -t secure-autofix-sandbox:py312 .
       - run: pytest -v
-      - name: 마스킹 성능 평가
-        run: python scripts/eval_masking.py benchmarks/pii_samples.jsonl
+      # 임계값은 v0.3 측정값(dev 누출 6.1% · 오탐 0%, holdout 누출 21.4% · 오탐 4.8%)보다 조금 높게 둔 회귀 방지선
+      - name: 마스킹 성능 평가 (dev)
+        run: python scripts/eval_masking.py benchmarks/pii_dev.jsonl --max-leak 0.10 --max-fp 0.05
+      - name: 마스킹 성능 평가 (holdout)
+        run: python scripts/eval_masking.py benchmarks/pii_holdout.jsonl --max-leak 0.25 --max-fp 0.10

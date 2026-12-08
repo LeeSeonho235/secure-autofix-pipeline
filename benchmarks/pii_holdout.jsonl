@@ -1,0 +1,35 @@
+{"text": "2026-12-01T09:14:22Z ERROR payment.service: refund failed for customer_email=jiwoo.park@shopmail.co.kr order=A-20391", "labels": [["EMAIL", "jiwoo.park@shopmail.co.kr"]]}
+{"text": "E   AssertionError: assert '010-3321-9087' == '01033219087'", "labels": [["PHONE", "010-3321-9087"], ["PHONE", "01033219087"]]}
+{"text": "    # TODO(최서윤): 환불 정책 바뀌면 여기 수정", "labels": [["NAME", "최서윤"]]}
+{"text": "headers = {\"Authorization\": \"Basic dXNlcjpwYXNzd29yZDEyMw==\"}", "labels": [["BASIC_AUTH", "dXNlcjpwYXNzd29yZDEyMw=="]]}
+{"text": "배송지: 경기도 성남시 분당구 판교역로 235", "labels": [["ADDRESS", "경기도 성남시 분당구 판교역로 235"]]}
+{"text": "환불 계좌: 국민 123456-01-234567 (예금주 확인 필요)", "labels": [["BANK_ACCOUNT", "123456-01-234567"]]}
+{"text": "여권번호 M98765432 만료일 2030-05-01", "labels": [["PASSPORT", "M98765432"]]}
+{"text": "requests.exceptions.ConnectionError: HTTPSConnectionPool(host='10.20.30.40', port=443)", "labels": [["IP", "10.20.30.40"]]}
+{"text": "문의: 고객센터 1588-1234", "labels": []}
+{"text": "contact admin at ops-team＠acme.co.kr", "labels": [["EMAIL", "ops-team＠acme.co.kr"]]}
+{"text": "작성자: 한지민 / 검토: 오세훈", "labels": [["NAME", "한지민"], ["NAME", "오세훈"]]}
+{"text": "DB_PASS=\"Qz7!mN2@xL\" # 운영 서버", "labels": [["SECRET", "Qz7!mN2@xL"]]}
+{"text": "git remote set-url origin https://deploy:ghp_R4nd0mT0k3nValu3Abcdefghij0123456789@github.com/acme/app.git", "labels": [["GITHUB_TOKEN", "ghp_R4nd0mT0k3nValu3Abcdefghij0123456789"]]}
+{"text": "card=5555-5555-5555-4444 status=DECLINED", "labels": [["CARD", "5555-5555-5555-4444"]]}
+{"text": "고객 정보 조회 실패 (timeout=30s)", "labels": []}
+{"text": "담당자: 이메일 확인 후 회신 예정", "labels": []}
+{"text": "고객 주소 변경 요청 처리 중 오류", "labels": []}
+{"text": "사용자 이름 필드가 비어 있습니다", "labels": []}
+{"text": "관리자 권한 확인 필요", "labels": []}
+{"text": "요청자: 시스템 (배치 작업)", "labels": []}
+{"text": "이름: 정보 없음", "labels": []}
+{"text": "assert response.status_code == 200, f'got {response.status_code}'", "labels": []}
+{"text": "FAILED tests/test_order.py::test_total[10000-0.1-9000] - assert 10000 == 9000", "labels": []}
+{"text": "Ran 128 tests in 3.214s", "labels": []}
+{"text": "pip install requests==2.31.0 urllib3==2.0.7", "labels": []}
+{"text": "uuid=3f2504e0-4f89-11d3-9a0c-0305e82c3301", "labels": []}
+{"text": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "labels": []}
+{"text": "listening on 0.0.0.0:8080 (pid 4123)", "labels": []}
+{"text": "주문번호 20261201-000042 결제 금액 129,000원", "labels": []}
+{"text": "타임아웃 3000ms 초과, 재시도 2/3", "labels": []}
+{"text": "api_key = os.environ['OPENAI_API_KEY']", "labels": []}
+{"text": "password_hash = bcrypt.hashpw(pw, salt)", "labels": []}
+{"text": "token_count: 1532", "labels": []}
+{"text": "See https://docs.python.org/3/library/re.html for details", "labels": []}
+{"text": "본사: 서울특별시 중구 세종대로 110", "labels": [["ADDRESS", "서울특별시 중구 세종대로 110"]]}
