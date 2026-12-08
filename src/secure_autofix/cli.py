@@ -69,8 +69,9 @@ def cmd_repair(args) -> int:
     sandbox = build_sandbox(args.sandbox, **sbx_kwargs)
 
     failure_log = Path(args.failure_log).read_text(encoding="utf-8") if args.failure_log else None
-    agent = RepairAgent(gateway, sandbox, args.test_cmd, args.max_attempts,
-                        PatchPolicy(allow_test_edits=args.allow_test_edits, allow_new_files=args.allow_new_files))
+    agent = RepairAgent(gateway, sandbox, args.test_cmd, args.max_attempts, test_timeout=args.test_timeout,
+                        policy=PatchPolicy(allow_test_edits=args.allow_test_edits, allow_new_files=args.allow_new_files,
+                                    risky_code="warn" if args.allow_risky_code else "block"))
     result = agent.run(repo, failure_log)
 
     print(f"\n=== 결과: {result.status} (시도 {len(result.attempts)}회) ===")
@@ -197,12 +198,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--memory", default="512m")
     p.add_argument("--cpus", default="1.0")
     p.add_argument("--timeout", type=int, default=300)
+    p.add_argument("--test-timeout", type=int, default=None,
+                   help="테스트 하나당 시간 제한(초, pytest-timeout). 기본: --timeout 의 1/10 (2~30초)")
     p.add_argument("--runtime", default=None, help="Docker 런타임 (예: runsc = gVisor)")
     p.add_argument("--seccomp-profile", default=None, help="seccomp 프로필 JSON 경로")
     p.add_argument("--ulimit-nofile", type=int, default=1024)
     p.add_argument("--ulimit-fsize", type=int, default=None, help="파일 크기 상한 (블록 수)")
     p.add_argument("--allow-test-edits", action="store_true")
     p.add_argument("--allow-new-files", action="store_true", help="패치가 새 파일을 만드는 것을 허용 (보호 목록은 그대로)")
+    p.add_argument("--allow-risky-code", action="store_true",
+                   help="테스트 조작 의심 코드(pytest · sys.exit · atexit 등)를 거부하지 않고 경고만 (PR 은 draft)")
     p.add_argument("--create-pr", action="store_true")
     p.add_argument("--dry-run-pr", action="store_true", help="PR 을 만들지 않고 본문만 파일로 저장")
     p.add_argument("--pr-body-out", default=None)

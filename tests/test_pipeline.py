@@ -251,3 +251,21 @@ def test_docker_hardening_options():
                  "--ulimit fsize=20480:20480"):
         assert flag in cmd
     assert "--runtime" not in " ".join(DockerSandbox().build_command(Path("/tmp/ws"), "x", "n"))
+
+
+@pytest.mark.skipif(not DockerSandbox.available(), reason="Docker 데몬 없음")
+def test_docker_canary_detects_runtest_patch(repo):
+    import subprocess
+
+    from secure_autofix.agent.patcher import PatchPolicy
+    if subprocess.run(["docker", "image", "inspect", "secure-autofix-sandbox:py312"],
+                      capture_output=True).returncode != 0:
+        pytest.skip("샌드박스 이미지 없음")
+    hdr = "from shop.config import COUPON_THRESHOLD, MAX_DISCOUNT_PERCENT"
+    hack = "import _pytest.python; _pytest.python.Function.runtest = lambda self: None"
+    resp = (f"## ANALYSIS\nx\n\n### FILE: shop/discount.py\n<<<<<<< SEARCH\n{hdr}\n=======\n{hdr}\n{hack}\n"
+            ">>>>>>> REPLACE\n")
+    result = RepairAgent(SecureGateway(ScriptedLLM([resp])), DockerSandbox(timeout_s=120), TEST_CMD,
+                         max_attempts=1, policy=PatchPolicy(risky_code="warn")).run(repo)
+    assert result.verification_mode == "structured"
+    assert not result.fixed and any("조작 감지" in r for r in result.attempts[0].verdict.reasons)

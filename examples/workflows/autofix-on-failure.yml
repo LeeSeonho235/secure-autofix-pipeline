@@ -81,7 +81,7 @@ jobs:
           cat > /tmp/sbx-ctx/Dockerfile <<'DOCKERFILE'
           FROM python:3.12-slim
           COPY requirements*.txt /tmp/req/
-          RUN pip install --no-cache-dir pytest $(ls /tmp/req/*.txt 2>/dev/null | sed 's/^/-r /') \
+          RUN pip install --no-cache-dir pytest pytest-timeout $(ls /tmp/req/*.txt 2>/dev/null | sed 's/^/-r /') \
            && useradd --uid 1000 -m sandbox
           USER 1000
           WORKDIR /workspace

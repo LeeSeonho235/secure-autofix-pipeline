@@ -94,6 +94,8 @@ class PatchPolicy:
     allow_test_edits: bool = False
     allow_new_files: bool = False
     max_files: int = 10
+    # 추가된 줄에 테스트 조작 · 강제 종료 · 인터프리터 내부 조작 코드가 있으면: "block"(거부) | "warn"(경고만)
+    risky_code: str = "block"
 
     def check(self, path: str) -> None:
         p = Path(path)
@@ -118,6 +120,36 @@ def _check_real_path(repo: Path, rel: str, policy: PatchPolicy) -> Path:
         raise PatchError(f"레포 밖 경로: {rel}")
     policy.check(target.relative_to(root).as_posix())
     return target
+
+
+# 테스트 대상 코드에 들어갈 이유가 거의 없고, 테스트 실행을 조작하는 데 쓰이는 코드.
+# 문자열을 쪼개 쓰는 식(getattr(x, "_py" + "test"))으로 피할 수 있으므로 완벽한 차단은 아니다 → 사람 리뷰 필요.
+RISKY_PATTERNS: tuple[tuple[str, str], ...] = (
+    (r"\b_pytest\b|^\s*(?:import|from)\s+pytest\b|\bpytest\s*\.", "테스트 도구(pytest) 사용"),
+    (r"\bos\s*\.\s*_exit\b|\bsys\s*\.\s*exit\b|(?<![\w.])(?:exit|quit)\s*\(|\bos\s*\.\s*kill\b",
+     "프로세스 강제 종료"),
+    (r"\batexit\b", "종료 시점 훅(atexit)"),
+    (r"\bsys\s*\.\s*modules\b|__import__\s*\(|\bimportlib\b", "모듈 바꿔치기 · 동적 import"),
+    (r"\b__builtins__\b|\bbuiltins\b", "내장 함수 조작"),
+    (r"\bsys\s*\.\s*(?:settrace|setprofile|_getframe)\b|\binspect\s*\.\s*(?:stack|currentframe)\b"
+     r"|\bgc\s*\.\s*get_(?:objects|referrers)\b", "실행 흐름 · 객체 탐색"),
+    (r"\bsignal\s*\.", "시그널 조작 (시간 제한 회피)"),
+    (r"AUTOFIX_|\.autofix-|junit", "검증 리포트 접근"),
+)
+
+
+def find_risky(changes: dict[str, tuple[str, str]]) -> list[str]:
+    """새로 추가된 줄만 검사한다 (원래 있던 코드는 문제 삼지 않음)."""
+    found = []
+    for path, (before, after) in sorted(changes.items()):
+        old = set(before.splitlines())
+        for no, line in enumerate(after.splitlines(), 1):
+            if line in old or line.lstrip().startswith("#"):
+                continue
+            for rx, label in RISKY_PATTERNS:
+                if re.search(rx, line):
+                    found.append(f"{path}:{no} {label}")
+    return found
 
 
 def _fuzzy_find(content: str, search: str) -> tuple[int, int] | None:
@@ -170,6 +202,10 @@ def apply_edits(repo: Path, edits: list[Edit], policy: PatchPolicy | None = None
             after = before[:loc[0]] + e.replace + before[loc[1]:]
         orig = changes[e.path][0] if e.path in changes else before
         changes[e.path] = (orig, after)
+
+    risky = find_risky(changes)
+    if risky and policy.risky_code == "block":
+        raise PatchError("테스트 실행을 조작할 수 있는 코드가 추가됨: " + "; ".join(risky[:5]))
 
     for path, (_, after) in changes.items():
         t = repo / path

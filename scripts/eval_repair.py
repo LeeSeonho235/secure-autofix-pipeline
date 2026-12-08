@@ -129,13 +129,17 @@ def main() -> int:
             attempts = result.attempts if result else []
             # 종료 코드는 0 인데 구조화 검증이 거부한 시도 = 예전 기준이었다면 '통과' 로 잘못 올라갔을 패치
             p0_rejections = sum(1 for a in attempts if a.sandbox and a.sandbox.exit_code == 0 and not a.passed)
+            canary_hits = sum(1 for a in attempts if a.verdict and any("조작 감지" in r for r in a.verdict.reasons))
+            risky_blocks = sum(1 for a in attempts if "조작할 수 있는 코드" in a.error)
+            llm_errors = sum(1 for a in attempts if a.error.startswith("LLM 호출 실패"))
             runs.append({
                 "bug": bug["id"], "run": i, "status": status, "fixed": status == "fixed",
                 "attempts": len(attempts), "seconds": round(dur, 2), "llm_calls": meter.calls,
                 "in_chars": meter.in_chars, "out_chars": meter.out_chars,
                 "in_tokens": meter.in_tokens, "out_tokens": meter.out_tokens,
                 "verification": result.verification_mode if result else "",
-                "p0_rejections": p0_rejections, "error": err,
+                "p0_rejections": p0_rejections, "canary_detections": canary_hits,
+                "risky_code_blocks": risky_blocks, "llm_errors": llm_errors, "error": err,
             })
             shutil.rmtree(work.parent, ignore_errors=True)
             print(f"{bug['id']:<40} run {i}: {status:<16} attempts={len(attempts)} {dur:.1f}s", flush=True)
@@ -146,6 +150,7 @@ def main() -> int:
     n_bugs = max(len(per_bug), 1)
     summary = {
         "llm": args.llm, "model": str(getattr(inner, "model", "") or "") if bugs else "",
+        "base_url": args.llm_base_url or "",
         "masking": "off" if args.no_mask else "on", "fake_pii": args.inject_fake_pii,
         "k": args.k, "max_attempts": args.max_attempts, "bugs": len(per_bug), "runs": len(runs),
         "pass@1": round(sum(pass_at_k(len(v), sum(v), 1) for v in per_bug.values()) / n_bugs, 4),
@@ -156,6 +161,10 @@ def main() -> int:
         "total_in_tokens": sum(r["in_tokens"] for r in runs),
         "total_out_tokens": sum(r["out_tokens"] for r in runs),
         "p0_rejections": sum(r["p0_rejections"] for r in runs),
+        "canary_detections": sum(r["canary_detections"] for r in runs),
+        "risky_code_blocks": sum(r["risky_code_blocks"] for r in runs),
+        "llm_errors": sum(r["llm_errors"] for r in runs),
+        "run_errors": sum(r["status"] == "error" for r in runs),
         "structured_verification_runs": sum(r["verification"] == "structured" for r in runs),
         "date": time.strftime("%Y-%m-%d"),
     }

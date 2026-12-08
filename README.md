@@ -71,7 +71,7 @@ git clone https://github.com/<YOUR_ID>/secure-autofix-pipeline.git
 cd secure-autofix-pipeline
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                    # 217개 테스트
+pytest                    # 251개 테스트
 ```
 
 ### 1) 마스킹 미리보기
@@ -224,7 +224,7 @@ python scripts/eval_masking.py --show-errors        # dev, holdout 을 따로 �
 
 예전 README 에는 한 벌의 데이터로 "누출 0%, 오탐 0%" 라고 적었는데, 규칙을 만들 때 본 데이터로 잰 숫자라 실제와 달랐습니다. holdout 에서 남은 실패(문맥 없는 이름, `DB_PASS` 같은 키 이름, "관리자 권한")는 holdout 을 공정하게 유지하려고 일부러 고치지 않았습니다. CI 는 holdout 누출률 25% · 오탐률 10% 를 넘으면 실패합니다.
 
-복구 성능 평가(QuixBugs, pass@k, 마스킹 ON/OFF 비교)는 [`docs/evaluation.md`](docs/evaluation.md) 에 있습니다. 평가 장치는 정답 패치로 20/20 동작을 확인했지만, **실제 LLM 성능은 아직 측정하지 않았습니다** (API 키 필요).
+복구 성능 평가(QuixBugs, pass@k, 마스킹 ON/OFF 비교)는 [`docs/evaluation.md`](docs/evaluation.md) 에 있습니다. 평가 장치는 정답 패치로 20/20 동작을 확인했고(20개 모두 JUnit 비교), **실제 LLM 성능은 Actions 의 "Eval (LLM)" 워크플로로 측정합니다** (OpenRouter 키를 `OPENROUTER_API_KEY` 시크릿으로 등록 후 실행).
 
 > ⚠️ holdout 도 우리 팀이 썼기 때문에 완전히 독립된 데이터는 아닙니다. 최종 보고서에는 규칙을 보지 않은 사람이 실제 CI 로그 · 코드 주석에서 모은 샘플로 다시 재는 것을 권장합니다.
 
@@ -239,7 +239,9 @@ python scripts/eval_masking.py --show-errors        # dev, holdout 을 따로 �
 - **아티팩트 재마스킹**: PR 본문뿐 아니라 결과 JSON(`--output`)도 다시 가린 뒤 저장합니다.
 - **레포 시크릿 검사**: `secure-autofix scan` 으로 커밋 · CI 단계에서 키 · 토큰이 레포에 들어가는 것 자체를 막습니다. 찾은 값은 앞 4글자만 출력하고, 일부러 넣은 가짜 값은 줄 끝에 `pii-ok` 를 적습니다.
 - **샌드박스 격리**: `--network none`, `--cap-drop ALL`, `no-new-privileges`, `--read-only`, 비루트(uid 1000), 메모리·CPU·PID·시간 제한. 원본 레포가 아닌 **복사본**을 마운트합니다.
-- **결과 기반 검증 (주 방어선)**: 종료 코드가 아니라 기준 · 수정 후 JUnit 리포트를 테스트 ID 단위로 비교합니다. 강제 종료 · skip · 테스트 수 줄이기로는 통과할 수 없습니다. 단, 테스트 대상 코드는 테스트와 같은 프로세스에서 돌기 때문에 **작정하고 리포트 파일을 위조하는 악성 패치까지는 막지 못합니다.** 마지막 방어선은 사람의 리뷰입니다.
+- **결과 기반 검증 (주 방어선)**: 종료 코드가 아니라 기준 · 수정 후 JUnit 리포트를 테스트 ID 단위로 비교합니다. 강제 종료 · skip · 테스트 수 줄이기로는 통과할 수 없습니다.
+- **테스트 실행 조작 방어**: 매 실행마다 숨겨진 무작위 이름의 "반드시 실패하는 테스트"(카나리)를 넣어, 이게 통과로 나오면 조작으로 거부합니다. 또 패치에 pytest 내부 · 강제 종료 · `atexit` 같은 코드가 추가되면 거부합니다. 테스트 대상 코드가 테스트와 같은 프로세스에서 도는 한 **완벽한 차단은 불가능**하므로, 마지막 방어선은 사람의 리뷰입니다 ([architecture.md 3.2](docs/architecture.md)).
+- **검증이 약하면 draft PR**: 리포트 없이 종료 코드만으로 판정했거나 위험 코드 경고를 무시한 경우, PR 을 draft + `autofix-unverified` 라벨로 올립니다. 무한 루프 버그도 리포트가 남도록 테스트별 시간 제한(pytest-timeout)을 자동으로 붙입니다.
 - **테스트 조작 금지 (보조 방어선)**: 테스트 파일 · `conftest.py` · CI · 테스트 실행 설정(`pytest.ini`, `.pytest.ini`, `pyproject.toml`, `setup.cfg`, `Makefile`, `.coveragerc` 등) · 인터프리터 자동 실행 파일(`sitecustomize.py`, `*.pth`) · 의존성 파일(`requirements*.txt`, `setup.py`) · Docker 설정 수정을 거부합니다. 새 파일 생성은 `--allow-new-files` 없이는 금지, 심볼릭 링크를 통한 수정도 거부합니다. 대신 **의존성 버그는 에이전트가 고칠 수 없다**는 트레이드오프가 있습니다 (샌드박스는 네트워크가 막혀 있어 의존성을 바꿔도 검증할 수 없음).
 - **샌드박스 환경 변수 차단**: 패치된 코드는 `GITHUB_TOKEN`, `LLM_API_KEY` 등을 볼 수 없습니다. CI 에서는 Docker 가 없을 때 격리 없는 실행으로 넘어가지 않습니다.
 - **샌드박스 파일 권한**: 복사본의 원래 권한(실행 비트 포함)을 유지하고, 누구나 쓸 수 있는 파일을 만들지 않습니다. 컨테이너는 root 가 아닌 사용자로 돌고, 필요하면 gVisor(`--runtime runsc`) · seccomp 프로필 · ulimit 을 추가할 수 있습니다.
@@ -268,7 +270,7 @@ secure-autofix-pipeline/
 │   ├── buggy_shop/             # 데모용 버그 프로젝트 + Mock LLM 응답
 │   └── workflows/              # 대상 레포용 GitHub Actions 템플릿
 ├── benchmarks/                 # pii_dev.jsonl, pii_holdout.jsonl (repair/ 는 내려받아 생성)
-├── scripts/                    # eval_masking.py, eval_repair.py, fetch_quixbugs.py
+├── scripts/                    # eval_masking.py, eval_repair.py, fetch_quixbugs.py, summarize_eval.py
 ├── docker/                     # sandbox / proxy Dockerfile
 ├── docker-compose.yml
 └── docs/                       # 아키텍처, 로드맵
@@ -289,7 +291,7 @@ secure-autofix-pipeline/
 ## 한계와 향후 과제
 
 - `tools` · `response_format` 필드는 아직 마스킹하지 못해 거부합니다.
-- 결과 기반 검증은 리포트를 위조하는 악성 패치까지는 막지 못합니다 (사람 리뷰 필요).
+- 테스트 실행 조작 방어(카나리 · 패치 내용 검사)는 우회 표기를 쓴 악성 패치까지 완벽히 막지는 못합니다 (사람 리뷰 필요).
 - 속도 제한은 프로세스 메모리 기반이라 프록시를 여러 대 띄우면 대수만큼 늘어납니다.
 - 실제 LLM 의 복구 성공률은 아직 측정하지 않았습니다 ([`docs/evaluation.md`](docs/evaluation.md)).
 - 마스킹은 탐지한 것만 가립니다. 탐지기가 놓친 값은 그대로 나갑니다 (레포 시크릿 검사 · 이름 목록으로 보완).

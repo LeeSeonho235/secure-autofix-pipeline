@@ -1,0 +1,94 @@
+# 실제 LLM 으로 복구 성능 측정 (QuixBugs 20개 × k 회 × 3조건)
+#
+# 준비: Settings → Secrets and variables → Actions → New repository secret
+#        이름 OPENROUTER_API_KEY, 값 = OpenRouter 키 (sk-or-...)
+# 실행: Actions → "Eval (LLM)" → Run workflow → 모델 ID 입력 (OpenRouter 모델 페이지에서 복사)
+# 결과: 실행 화면 Summary 의 표 + eval-results 아티팩트 (results.json, runs.csv)
+#
+# 키는 Secrets 에만 있고 로그 · 코드 · 아티팩트에 남지 않는다. 외부로는 OpenRouter 주소만 허용된다(EGRESS allowlist).
+name: Eval (LLM)
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "OpenRouter 모델 ID (모델 페이지에서 복사)"
+        required: true
+      k:
+        description: "버그당 반복 횟수"
+        default: "3"
+      only:
+        description: "일부 버그만 (쉼표 구분, 비우면 20개 전부)"
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        cond:
+          - { name: base,       flags: "" }
+          - { name: pii-mask,   flags: "--inject-fake-pii" }
+          - { name: pii-nomask, flags: "--inject-fake-pii --no-mask" }
+    env:
+      LLM_BASE_URL: https://openrouter.ai/api/v1
+      LLM_MODEL: ${{ inputs.model }}
+      EVAL_K: ${{ inputs.k }}
+      EVAL_ONLY: ${{ inputs.only }}
+      COND_NAME: ${{ matrix.cond.name }}
+      COND_FLAGS: ${{ matrix.cond.flags }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - run: docker build -f docker/sandbox.Dockerfile -t secure-autofix-sandbox:py312 .
+      - run: python scripts/fetch_quixbugs.py
+      - name: Run eval
+        env:
+          LLM_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          if [ -z "$LLM_API_KEY" ]; then echo "::error::OPENROUTER_API_KEY 시크릿을 먼저 등록하세요"; exit 1; fi
+          # COND_FLAGS 는 고정된 matrix 값이라 일부러 따옴표 없이 펼친다
+          # shellcheck disable=SC2086
+          python scripts/eval_repair.py --manifest benchmarks/repair/quixbugs/manifest.json \
+            --k "$EVAL_K" --llm openai --llm-base-url "$LLM_BASE_URL" \
+            --sandbox docker --timeout 120 $COND_FLAGS ${EVAL_ONLY:+--only "$EVAL_ONLY"} \
+            --out "eval_out/$COND_NAME"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
+        with:
+          name: eval-${{ matrix.cond.name }}
+          path: eval_out/
+
+  summary:
+    needs: eval
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          pattern: eval-*
+          path: all
+          merge-multiple: true
+      - name: Summary table
+        run: |
+          python scripts/summarize_eval.py all/*/results.json | tee table.md
+          { echo "## LLM 복구 성능"; echo; cat table.md; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: eval-results
+          path: |
+            all/
+            table.md

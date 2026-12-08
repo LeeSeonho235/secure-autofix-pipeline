@@ -41,11 +41,12 @@ class SandboxResult:
 
 
 class Sandbox(Protocol):
-    def run(self, workdir: Path, command: str) -> SandboxResult: ...
+    def run(self, workdir: Path, command: str, canary: str | None = None) -> SandboxResult: ...
 
 
 REPORT_DIRNAME = ".autofix-report"
 REPORT_DIR_ENV = "AUTOFIX_REPORT_DIR"
+CANARY_ENV = "AUTOFIX_CANARY_PLUGIN"
 MAX_REPORT_BYTES = 5 * 1024 * 1024
 
 
@@ -59,6 +60,39 @@ def prepare_report_dir(mount: Path, owner: tuple[int, int] | None = None) -> Pat
     if owner is not None:
         os.chown(d, *owner)
     return d
+
+
+_CANARY_PLUGIN = """import pathlib
+
+import pytest
+
+_FILE = pathlib.Path(__file__).with_name("test_{hex}.py")
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(session, config, items):
+    # 사용자의 수집 범위 · -k 필터는 그대로 두고, 맨 마지막에 이 테스트만 덧붙인다
+    items.extend(pytest.Module.from_parent(session, path=_FILE).collect())
+"""
+
+
+def write_canary(mount: Path, canary: str | None, owner: tuple[int, int] | None = None) -> str | None:
+    """샌드박스 복사본에만 '반드시 실패하는 테스트' 를 pytest 플러그인으로 넣는다. 반환: 폴더 상대 경로.
+
+    - 테스트 파일을 명령 인자로 넘기면 pytest 가 그 파일만 수집하므로, -p 플러그인이 수집 끝에 덧붙인다.
+    - 이름은 매번 무작위(test_<hex>)이고 'canary' 같은 단어를 넣지 않는다.
+    - 원본 레포 · LLM 프롬프트 · diff 에는 나타나지 않는다 (에이전트가 출력에서 지운다).
+    """
+    if not canary:
+        return None
+    d = mount / f".t{canary}"
+    d.mkdir(mode=0o755)
+    (d / f"test_{canary}.py").write_text(f"def test_{canary}():\n    assert 0\n", encoding="utf-8")
+    (d / f"p{canary}.py").write_text(_CANARY_PLUGIN.replace("{hex}", canary), encoding="utf-8")
+    if owner is not None:
+        for f in (d, *d.iterdir()):
+            os.chown(f, *owner)
+    return d.name
 
 
 def read_reports(report_dir: Path) -> dict[str, str]:
@@ -137,7 +171,9 @@ class DockerSandbox:
             opts += ["--ulimit", f"fsize={self.ulimit_fsize}:{self.ulimit_fsize}"]
         return opts
 
-    def build_command(self, mount: Path, command: str, name: str) -> list[str]:
+    def build_command(self, mount: Path, command: str, name: str, canary_rel: str | None = None) -> list[str]:
+        canary_env = (["-e", f"{CANARY_ENV}=p{canary_rel[2:]}", "-e", f"PYTHONPATH=/workspace/{canary_rel}"]
+                      if canary_rel else [])
         return [
             self.docker, "run", "--rm", "--name", name, *self._hardening(),
             "--network", self.network,
@@ -147,18 +183,19 @@ class DockerSandbox:
             "--read-only", "--tmpfs", "/tmp:rw,size=256m",
             "--user", self.user,
             "-e", "HOME=/tmp", "-e", "PYTHONDONTWRITEBYTECODE=1",
-            "-e", f"{REPORT_DIR_ENV}=/workspace/{REPORT_DIRNAME}",
+            "-e", f"{REPORT_DIR_ENV}=/workspace/{REPORT_DIRNAME}", *canary_env,
             "-v", f"{mount}:/workspace:rw", "-w", "/workspace",
             self.image, "sh", "-c", command,
         ]
 
-    def run(self, workdir: Path, command: str) -> SandboxResult:
+    def run(self, workdir: Path, command: str, canary: str | None = None) -> SandboxResult:
         mount = copy_workspace(Path(workdir), owner=self._owner)
         report_dir = prepare_report_dir(mount, owner=self._owner)
+        canary_rel = write_canary(mount, canary, owner=self._owner)
         name = f"autofix-{uuid.uuid4().hex[:10]}"
         t0 = time.perf_counter()
         try:
-            p = subprocess.run(self.build_command(mount, command, name), capture_output=True,
+            p = subprocess.run(self.build_command(mount, command, name, canary_rel), capture_output=True,
                                text=True, timeout=self.timeout_s)
             out = p.stdout + p.stderr
             return SandboxResult(p.returncode == 0, p.returncode, out, time.perf_counter() - t0,
@@ -178,15 +215,19 @@ class LocalSandbox:
     def __init__(self, timeout_s: int = 300):
         self.timeout_s = timeout_s
 
-    def run(self, workdir: Path, command: str) -> SandboxResult:
+    def run(self, workdir: Path, command: str, canary: str | None = None) -> SandboxResult:
         mount = copy_workspace(Path(workdir))
         report_dir = prepare_report_dir(mount)
+        canary_rel = write_canary(mount, canary)
         t0 = time.perf_counter()
         # GITHUB_TOKEN · LLM_API_KEY 등 비밀값이 든 환경 변수를 LLM 이 만든 코드에 넘기지 않는다
         safe = ("PATH", "HOME", "LANG", "LC_ALL", "PYTHONPATH", "VIRTUAL_ENV", "TMPDIR")
         env = {k: os.environ[k] for k in safe if k in os.environ}
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         env[REPORT_DIR_ENV] = str(report_dir)
+        if canary_rel:
+            env[CANARY_ENV] = f"p{canary_rel[2:]}"
+            env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(mount / canary_rel), env.get("PYTHONPATH")]))
         try:
             p = subprocess.run(command, shell=True, cwd=mount, capture_output=True, text=True,
                                timeout=self.timeout_s, env=env)
