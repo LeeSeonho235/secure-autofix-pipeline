@@ -133,3 +133,42 @@ def test_eval_fails_loudly_when_llm_never_answers(tmp_path, monkeypatch, capsys)
     summarize_eval.main([str(out / "results.json")])
     table = capsys.readouterr().out
     assert "[!WARNING]" in table and "HTTP 401 User not found." in table
+
+
+# ---------- 키 위생: 오류 메시지 · 결과 파일에 키가 남지 않게, 붙여넣기 실수 흡수 ----------
+
+def test_key_with_newline_or_quotes_is_cleaned(monkeypatch):
+    import httpx
+
+    from secure_autofix.llm import OpenAICompatibleClient
+    seen = []
+    ok = httpx.Response(200, json={"choices": [{"message": {"content": "OK"}}]})
+    for raw in ["sk-or-v1-abc123\n", "  sk-or-v1-abc123  ", '"sk-or-v1-abc123"']:
+        monkeypatch.setenv("LLM_API_KEY", raw)
+        c = OpenAICompatibleClient(base_url="http://127.0.0.1:9/v1",
+                                   transport=httpx.MockTransport(lambda r: seen.append(r.headers["authorization"]) or ok))
+        assert c.complete([{"role": "user", "content": "x"}]) == "OK"
+    assert set(seen) == {"Bearer sk-or-v1-abc123"}
+
+
+def test_illegal_header_error_never_contains_key(monkeypatch):
+    import httpx
+
+    from secure_autofix.agent.repair_loop import describe_llm_error
+    key = "sk-or-v1-SECRETSECRET x"
+    err = httpx.LocalProtocolError(f"Illegal header value b'Bearer {key}'")
+    msg = describe_llm_error(err)
+    assert "SECRET" not in msg and "API 키 형식 오류" in msg
+
+
+def test_other_errors_are_redacted(monkeypatch):
+    import httpx
+
+    from secure_autofix.agent.repair_loop import describe_llm_error
+    monkeypatch.setenv("LLM_API_KEY", "my-very-secret-value-123")
+    req = httpx.Request("POST", "https://x")
+    resp = httpx.Response(401, json={"error": {"message": "bad key my-very-secret-value-123 / Bearer abc.def"}},
+                          request=req)
+    msg = describe_llm_error(httpx.HTTPStatusError("x", request=req, response=resp))
+    assert "my-very-secret" not in msg and "abc.def" not in msg and msg.startswith("HTTP 401")
+    assert "sk-proj-zzzz" not in describe_llm_error(httpx.ConnectError("failed sk-proj-zzzzzzzzzzzz"))

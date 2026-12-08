@@ -8,6 +8,8 @@
 from __future__ import annotations
 
 import logging
+import os
+import re
 import secrets
 import shutil
 import uuid
@@ -183,8 +185,23 @@ class RepairAgent:
         return result
 
 
+_SECRETISH = re.compile(r"(?i)(bearer\s+|basic\s+|x-api-key[:=]\s*)\S+|\b(?:sk|pk|rk)-[A-Za-z0-9_\-]{8,}\S*")
+
+
+def _redact_secrets(text: str) -> str:
+    """오류 메시지에 섞일 수 있는 키 · 토큰을 지운다 (로그 · 결과 파일 · 아티팩트로 새지 않게)."""
+    for env in ("LLM_API_KEY", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "GITHUB_TOKEN"):
+        v = os.getenv(env, "").strip()
+        if len(v) >= 8:
+            text = text.replace(v, "<redacted>")
+    return _SECRETISH.sub(lambda m: (m.group(1) or "") + "<redacted>", text)
+
+
 def describe_llm_error(e: Exception) -> str:
-    """원인을 알 수 있게 상태 코드와 서버의 오류 메시지를 남긴다 (요청 헤더 · 키는 포함하지 않음)."""
+    """원인을 알 수 있게 상태 코드와 서버의 오류 메시지를 남긴다. 키 · 토큰은 절대 포함하지 않는다."""
+    if isinstance(e, httpx.LocalProtocolError) and "header" in str(e).lower():
+        # httpx 는 이 오류 메시지에 헤더 값(= API 키)을 그대로 넣는다 → 메시지를 쓰지 않는다
+        return "API 키 형식 오류 (키에 공백 · 줄바꿈 · 따옴표 · 한글 등 헤더에 쓸 수 없는 문자가 있음)"
     if isinstance(e, httpx.HTTPStatusError):
         msg = ""
         try:
@@ -193,8 +210,8 @@ def describe_llm_error(e: Exception) -> str:
             msg = (err.get("message") if isinstance(err, dict) else err) or body.get("message", "")
         except (ValueError, AttributeError):
             msg = e.response.text
-        return f"HTTP {e.response.status_code} {str(msg or '').strip()[:200]}".strip()
-    return f"{type(e).__name__} {str(e)[:200]}".strip()
+        return _redact_secrets(f"HTTP {e.response.status_code} {str(msg or '').strip()[:200]}".strip())
+    return _redact_secrets(f"{type(e).__name__} {str(e)[:200]}".strip())
 
 
 def scrub(output: str, canary: str | None) -> str:
