@@ -84,18 +84,23 @@ class RepairResult:
 
 class RepairAgent:
     def __init__(self, gateway: SecureGateway, sandbox: Sandbox, test_command: str,
-                 max_attempts: int = 3, policy: PatchPolicy | None = None):
+                 max_attempts: int = 3, policy: PatchPolicy | None = None, test_timeout: int | None = None):
         self.gateway = gateway
         self.sandbox = sandbox
         self.test_command = test_command
         self.max_attempts = max_attempts
         self.policy = policy or PatchPolicy()
+        self.test_timeout = test_timeout
 
     def run(self, repo: Path, failure_log: str | None = None) -> RepairResult:
         repo = Path(repo).resolve()
         session = uuid.uuid4().hex[:12]
         vault = TokenVault()  # 한 복구 세션 동안 같은 토큰 매핑을 유지
-        command = instrument_command(self.test_command)
+        # 테스트 하나당 시간 제한. 기본은 샌드박스 전체 제한의 1/10 (2~30초):
+        # 무한 루프 테스트가 여러 개여도 전체 시간 안에 모두 '실패' 로 기록되어 리포트가 남도록
+        sandbox_timeout = int(getattr(self.sandbox, "timeout_s", 300))
+        per_test = self.test_timeout or max(2, min(30, sandbox_timeout // 10))
+        command = instrument_command(self.test_command, test_timeout=per_test)
 
         # --failure-log 를 받았더라도 비교 기준이 필요하므로 기준 테스트는 항상 한 번 실행한다
         log.info("기준 테스트 실행 중...")

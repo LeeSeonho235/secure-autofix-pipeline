@@ -61,13 +61,17 @@ class Verdict:
         return "JUnit 리포트 비교" if self.mode == "structured" else "종료 코드만 (구조화 검증 불가)"
 
 
-def instrument_command(command: str) -> str:
+def instrument_command(command: str, test_timeout: int | None = None) -> str:
     """pytest 명령이면 리포트 경로와 카나리 플러그인(-p)을 덧붙인다.
     카나리 변수가 비어 있으면 sh 의 ${VAR:+...} 문법으로 인자 자체가 사라진다."""
     if not _PYTEST_RE.search(command):
         return command
     if "--junitxml" not in command:
         command = f'{command} --junitxml="${REPORT_DIR_ENV}/junit.xml"'
+    # 테스트 하나당 시간 제한 (pytest-timeout). 무한 루프 버그여도 그 테스트만 실패하고 리포트는 생긴다.
+    # -o 로 넘기므로 플러그인이 없으면 무시될 뿐 에러가 나지 않는다.
+    if test_timeout and "timeout" not in command:
+        command = f"{command} -o timeout={test_timeout}"
     return f'{command} ${{{CANARY_ENV}:+-p "${CANARY_ENV}"}}'
 
 

@@ -207,3 +207,87 @@ def test_compare_rules():
 ])
 def test_instrument_command(cmd, instrumented):
     assert ("AUTOFIX_REPORT_DIR" in instrument_command(cmd)) is instrumented
+
+
+# ---------- Q1: 무한 루프 버그도 리포트 확보, 검증이 약하면 draft PR ----------
+
+def test_instrument_adds_per_test_timeout():
+    assert "-o timeout=7" in instrument_command("pytest -q", test_timeout=7)
+    assert "-o timeout" not in instrument_command("pytest --timeout=3", test_timeout=7)
+    assert "-o timeout" not in instrument_command("npm test", test_timeout=7)
+
+
+def _loop_repo(tmp_path):
+    (tmp_path / "calc.py").write_text("def double(x):\n    while True:\n        pass\n")
+    (tmp_path / "test_calc.py").write_text(
+        "from calc import double\n\n\ndef test_double():\n    assert double(2) == 4\n\n\n"
+        "def test_double_zero():\n    assert double(0) == 0\n")
+    (tmp_path / "pytest.ini").write_text("[pytest]\npythonpath = .\n")
+    return tmp_path
+
+
+def test_infinite_loop_bug_still_gets_structured_verification(tmp_path):
+    pytest.importorskip("pytest_timeout")
+    fix = ("## ANALYSIS\nloop\n\n### FILE: calc.py\n<<<<<<< SEARCH\n    while True:\n        pass\n=======\n"
+           "    return x * 2\n>>>>>>> REPLACE\n")
+    result = RepairAgent(SecureGateway(ScriptedLLM([fix])), LocalSandbox(timeout_s=40), "python -m pytest -q",
+                         max_attempts=1, test_timeout=2).run(_loop_repo(tmp_path))
+    assert result.verification_mode == "structured"
+    assert result.baseline_report.failed == 2 and result.fixed
+
+
+def _bundle_for(result):
+    from secure_autofix.masking import Masker
+    from secure_autofix.pr import build_bundle
+    return build_bundle(result, "cmd", Masker())
+
+
+def test_exit_code_only_result_becomes_draft_pr(tmp_path):
+    (tmp_path / "check.sh").write_text("test -f fixed.txt\n")
+    resp = "## ANALYSIS\nadd\n\n### FILE: fixed.txt\n<<<<<<< SEARCH\n=======\nok\n>>>>>>> REPLACE\n"
+    from secure_autofix.agent.patcher import PatchPolicy
+    result = RepairAgent(SecureGateway(ScriptedLLM([resp])), LocalSandbox(), "sh check.sh",
+                         policy=PatchPolicy(allow_new_files=True)).run(tmp_path)
+    assert result.fixed and result.verification_mode == "exit_code_only"
+    b = _bundle_for(result)
+    assert b.draft and "autofix-unverified" in b.labels
+    assert b.body.startswith("> [!WARNING]") and "종료 코드만으로 검증" in b.body
+
+
+def test_structured_result_is_normal_pr(repo):
+    b = _bundle_for(run(repo, RESPONSES, attempts=3))
+    assert not b.draft and b.labels == ["autofix"] and "[!WARNING]" not in b.body
+
+
+def test_warn_mode_risky_code_becomes_draft(repo):
+    # 정상 수정 + 경고 대상 코드(sys.exit 사용)를 함께 넣은 패치
+    fix = RESPONSES[1].replace("    return total >= COUPON_THRESHOLD",
+                               "    import sys  # noqa\n    sys.exit if False else None\n    return total >= COUPON_THRESHOLD")
+    result = run(repo, [fix], risky="warn")
+    assert result.fixed and result.final.warnings
+    b = _bundle_for(result)
+    assert b.draft and "autofix-unverified" in b.labels and "조작할 수 있는 코드" in b.body
+
+
+def test_draft_flag_and_labels_sent_to_github(tmp_path, monkeypatch):
+    import subprocess
+
+    import httpx
+
+    from secure_autofix.pr import GitHubPRCreator, PRBundle
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "a.py").write_text("x = 1\n")
+    subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t", "add", "."], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "i"],
+                   check=True)
+    bare = tmp_path.parent / "bare.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "remote", "add", "origin", str(bare)], check=True)
+    calls = []
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: calls.append(kw["json"]) or httpx.Response(
+        201, json={"number": 1, "html_url": "u"}, request=httpx.Request("POST", url)))
+    bundle = PRBundle("t", "b", "autofix/x", "s", {"a.py": "x = 2\n"}, draft=True,
+                      labels=["autofix", "autofix-unverified"])
+    bundle.save(tmp_path.parent / "bundle")
+    GitHubPRCreator(tmp_path, github_repo="o/r", token="t").open(PRBundle.load(tmp_path.parent / "bundle"))
+    assert calls[0]["draft"] is True and calls[1] == {"labels": ["autofix", "autofix-unverified"]}
