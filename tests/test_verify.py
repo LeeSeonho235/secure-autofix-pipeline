@@ -88,7 +88,9 @@ def test_planted_fake_report_is_ignored(repo):
 def test_non_pytest_command_falls_back_to_exit_code_and_is_flagged(tmp_path):
     (tmp_path / "check.sh").write_text("test -f fixed.txt\n")
     resp = "## ANALYSIS\nadd\n\n### FILE: fixed.txt\n<<<<<<< SEARCH\n=======\nok\n>>>>>>> REPLACE\n"
-    result = RepairAgent(SecureGateway(ScriptedLLM([resp])), LocalSandbox(), "sh check.sh").run(tmp_path)
+    from secure_autofix.agent.patcher import PatchPolicy
+    result = RepairAgent(SecureGateway(ScriptedLLM([resp])), LocalSandbox(), "sh check.sh",
+                         policy=PatchPolicy(allow_new_files=True)).run(tmp_path)
     assert result.fixed and result.verification_mode == "exit_code_only"
     from secure_autofix.masking import Masker
     from secure_autofix.pr import render_pr_body

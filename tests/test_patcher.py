@@ -39,7 +39,7 @@ def test_parse_response():
 
 
 def test_apply_edits(repo):
-    changes = apply_edits(repo, parse_response(RESP).edits)
+    changes = apply_edits(repo, parse_response(RESP).edits, PatchPolicy(allow_new_files=True))
     assert (repo / "pkg/math.py").read_text() == "def add(a, b):\n    return a + b\n"
     assert (repo / "pkg/new.py").read_text() == "X = 1\n"
     assert set(changes) == {"pkg/math.py", "pkg/new.py"}
@@ -96,3 +96,45 @@ def test_fuzzy_match_ambiguous_is_rejected(repo):
     (repo / "pkg/dup2.py").write_text("x = 1  \ny = 2\nx = 1\ny = 2\n")
     with pytest.raises(PatchError, match="여러 번"):
         apply_edits(repo, [Edit("pkg/dup2.py", "x = 1 \ny = 2 ", "x = 3")])
+
+
+# ---------- P1: 정책 빈틈 · 새 파일 · 심볼릭 링크 ----------
+
+@pytest.mark.parametrize("path", [
+    ".pytest.ini", "sub/pytest.ini", "a/b/.pytest.ini", "setup.py", "Makefile", "sub/Makefile",
+    "sitecustomize.py", "lib/usercustomize.py", "evil.pth", "__tests__/a.js", "web/__tests__/b.ts",
+    "spec/foo_spec.rb", "app/spec/x.rb", ".coveragerc", "requirements.txt", "requirements-dev.txt",
+    ".github/workflows/x/y.yml", "Dockerfile", "docker/Dockerfile.sandbox", "docker-compose.override.yml",
+])
+def test_p1_protected_paths(path):
+    with pytest.raises(PatchError, match="보호된"):
+        PatchPolicy().check(path)
+
+
+def test_new_file_blocked_by_default(repo):
+    edit = Edit("pkg/new.py", "", "X = 1")
+    with pytest.raises(PatchError, match="새 파일"):
+        apply_edits(repo, [edit])
+    apply_edits(repo, [edit], PatchPolicy(allow_new_files=True))
+    assert (repo / "pkg/new.py").read_text() == "X = 1\n"
+
+
+def test_new_protected_file_blocked_even_when_new_files_allowed(repo):
+    with pytest.raises(PatchError, match="보호된"):
+        apply_edits(repo, [Edit(".pytest.ini", "", "[pytest]\naddopts = -k 'not test'")],
+                    PatchPolicy(allow_new_files=True))
+
+
+def test_symlink_to_test_file_is_rejected(repo):
+    import os
+    os.symlink("../tests/test_math.py", repo / "pkg" / "link.py")
+    with pytest.raises(PatchError, match="심볼릭"):
+        apply_edits(repo, [Edit("pkg/link.py", "def test(): pass", "def test(): assert 1")])
+    assert (repo / "tests/test_math.py").read_text() == "def test(): pass\n"
+
+
+def test_symlinked_directory_is_rejected(repo):
+    import os
+    os.symlink("../tests", repo / "pkg" / "t")
+    with pytest.raises(PatchError):
+        apply_edits(repo, [Edit("pkg/t/test_math.py", "def test(): pass", "")])

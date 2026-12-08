@@ -68,7 +68,7 @@ def cmd_repair(args) -> int:
 
     failure_log = Path(args.failure_log).read_text(encoding="utf-8") if args.failure_log else None
     agent = RepairAgent(gateway, sandbox, args.test_cmd, args.max_attempts,
-                        PatchPolicy(allow_test_edits=args.allow_test_edits))
+                        PatchPolicy(allow_test_edits=args.allow_test_edits, allow_new_files=args.allow_new_files))
     result = agent.run(repo, failure_log)
 
     print(f"\n=== 결과: {result.status} (시도 {len(result.attempts)}회) ===")
@@ -175,6 +175,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cpus", default="1.0")
     p.add_argument("--timeout", type=int, default=300)
     p.add_argument("--allow-test-edits", action="store_true")
+    p.add_argument("--allow-new-files", action="store_true", help="패치가 새 파일을 만드는 것을 허용 (보호 목록은 그대로)")
     p.add_argument("--create-pr", action="store_true")
     p.add_argument("--dry-run-pr", action="store_true", help="PR 을 만들지 않고 본문만 파일로 저장")
     p.add_argument("--pr-body-out", default=None)
