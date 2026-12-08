@@ -105,11 +105,23 @@ def test_pr_body_redacts_secrets(repo):
 
 
 def test_docker_command_hardening():
-    cmd = DockerSandbox().build_command(Path("/tmp/ws"), "pytest", "n")
+    cmd = DockerSandbox(user="1000:1000").build_command(Path("/tmp/ws"), "pytest", "n")
     joined = " ".join(cmd)
     for flag in ("--network none", "--cap-drop ALL", "no-new-privileges", "--read-only",
                  "--pids-limit", "--memory 512m", "--user 1000:1000"):
         assert flag in joined
+
+
+def test_docker_user_mapping(monkeypatch):
+    """호스트가 root 면 uid 1000 + 소유권 이전, 일반 사용자면 같은 uid:gid. 어느 쪽도 컨테이너가 root 가 아님."""
+    import os
+    monkeypatch.setattr(os, "getuid", lambda: 0)
+    root_host = DockerSandbox()
+    assert root_host.user == "1000:1000" and root_host._owner == (1000, 1000)
+    monkeypatch.setattr(os, "getuid", lambda: 1001)
+    monkeypatch.setattr(os, "getgid", lambda: 118)
+    runner_host = DockerSandbox()
+    assert runner_host.user == "1001:118" and runner_host._owner is None
 
 
 @pytest.mark.skipif(not DockerSandbox.available(), reason="Docker 데몬 없음")
