@@ -19,6 +19,10 @@ from . import egress
 Messages = list[dict[str, str]]
 
 
+def clean_key(key: str) -> str:
+    return key.strip().strip("'\"").strip()
+
+
 class LLMClient(Protocol):
     def complete(self, messages: Messages, **kwargs) -> str: ...
 
@@ -30,8 +34,9 @@ class OpenAICompatibleClient:
                  model: str | None = None, timeout: float = 120.0,
                  transport: httpx.BaseTransport | None = None):
         self.base_url = (base_url or os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
-        self.api_key = api_key or os.getenv("LLM_API_KEY", "")
-        self.model = model or os.getenv("LLM_MODEL", "gpt-4o-mini")
+        # 붙여넣을 때 섞여 들어간 앞뒤 공백 · 줄바꿈 · 따옴표 제거 (HTTP 헤더에 넣을 수 없는 문자)
+        self.api_key = clean_key(api_key or os.getenv("LLM_API_KEY", ""))
+        self.model = (model or os.getenv("LLM_MODEL", "gpt-4o-mini")).strip()
         self.timeout = timeout
         self._http = httpx.Client(timeout=timeout, transport=transport,
                                   event_hooks=egress.hooks(self.base_url))
@@ -76,7 +81,7 @@ class AnthropicClient:
     def __init__(self, api_key: str | None = None, model: str | None = None,
                  max_tokens: int = 4096, timeout: float = 120.0,
                  transport: httpx.BaseTransport | None = None):
-        self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY", "")
+        self.api_key = clean_key(api_key or os.getenv("ANTHROPIC_API_KEY", ""))
         self.model = model or os.getenv("LLM_MODEL", "claude-sonnet-5-5")
         self.max_tokens = max_tokens
         self.timeout = timeout
