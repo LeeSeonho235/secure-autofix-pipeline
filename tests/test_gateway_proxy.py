@@ -265,3 +265,53 @@ def test_openai_client_parses_sse():
     client = OpenAICompatibleClient(base_url="http://localhost:9/v1", api_key="k", transport=httpx.MockTransport(
         lambda r: httpx.Response(200, text=sse, headers={"content-type": "text/event-stream"})))
     assert list(client.stream([{"role": "user", "content": "x"}])) == ["[EMAIL_", "1_abcdef] ok"]
+
+
+# ---------- P6: local_only 의 DNS 확인 ----------
+
+@pytest.mark.parametrize(("host", "addrs", "expected"), [
+    ("ollama", ["172.18.0.5"], "local"),
+    ("llm.internal", ["10.0.0.7", "fd00::7"], "local"),
+    ("evil-host.local", ["93.184.216.34"], "blocked"),          # 이름은 로컬 같지만 공인 IP
+    ("mixed.internal", ["10.0.0.7", "8.8.8.8"], "blocked"),     # 하나라도 공인 IP 면 차단
+    ("ghost", OSError("NXDOMAIN"), "blocked"),                  # 조회 실패 → 차단 (fail-closed)
+    ("127.0.0.1", None, "local"),                               # IP 는 조회하지 않음
+    ("8.8.8.8", None, "blocked"),
+])
+def test_egress_classify_resolves_names(host, addrs, expected):
+    from secure_autofix.llm import egress
+    egress.reset()
+
+    def resolver(h):
+        assert addrs is not None, "IP 리터럴은 DNS 조회를 하지 않아야 함"
+        if isinstance(addrs, Exception):
+            raise addrs
+        return addrs
+
+    assert egress.classify(host, frozenset(), resolver) == expected
+
+
+def test_egress_dns_cache_ttl():
+    from secure_autofix.llm import egress
+    egress.reset()
+    calls = []
+    resolver = lambda h: calls.append(h) or ["10.0.0.1"]  # noqa: E731
+    assert egress.resolves_local("svc", resolver, now=0.0)
+    assert egress.resolves_local("svc", resolver, now=10.0)
+    assert len(calls) == 1
+    assert egress.resolves_local("svc", resolver, now=100.0) and len(calls) == 2
+
+
+def test_local_only_blocks_name_resolving_to_public_ip(monkeypatch):
+    import httpx
+
+    from secure_autofix.llm import OpenAICompatibleClient, egress
+    monkeypatch.setenv("EGRESS_MODE", "local_only")
+    egress.reset()
+    monkeypatch.setattr(egress, "_resolve", lambda h: ["93.184.216.34"])
+    sent = []
+    client = OpenAICompatibleClient(base_url="http://ollama:11434/v1", transport=httpx.MockTransport(
+        lambda r: sent.append(r) or httpx.Response(200)))
+    with pytest.raises(egress.EgressBlocked):
+        client.complete([{"role": "user", "content": "x"}])
+    assert sent == []
