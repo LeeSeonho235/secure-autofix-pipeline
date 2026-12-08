@@ -74,3 +74,62 @@ def test_summarize_eval_table(tmp_path, capsys):
     for cond in ("기본 (마스킹 ON)", "가짜 PII + 마스킹 ON", "가짜 PII + 마스킹 OFF"):
         assert cond in out
     assert "| 0.500 | 0.700 |" in out
+
+
+# ---------- LLM 오류가 '성능 0점' 으로 묻히지 않게 ----------
+
+def test_describe_llm_error_keeps_status_and_message():
+    import httpx
+
+    from secure_autofix.agent.repair_loop import describe_llm_error
+    req = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+    for body, expected in [({"error": {"message": "User not found.", "code": 401}}, "HTTP 401 User not found."),
+                           ({"error": "Insufficient credits"}, "HTTP 402 Insufficient credits")]:
+        resp = httpx.Response(int(expected.split()[1]), json=body, request=req)
+        err = httpx.HTTPStatusError("x", request=req, response=resp)
+        assert describe_llm_error(err) == expected
+    assert describe_llm_error(httpx.ConnectTimeout("timed out")).startswith("ConnectTimeout")
+
+
+def _serve(status, body):
+    import http.server
+    import threading
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            data = json.dumps(body).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def test_eval_fails_loudly_when_llm_never_answers(tmp_path, monkeypatch, capsys):
+    srv = _serve(401, {"error": {"message": "User not found.", "code": 401}})
+    out = tmp_path / "out"
+    monkeypatch.setenv("LLM_API_KEY", "bad-key")
+    monkeypatch.setattr(sys, "argv", ["eval_repair.py", "--manifest", str(_manifest(tmp_path)), "--k", "1",
+                                      "--llm", "openai", "--llm-base-url", f"http://127.0.0.1:{srv.server_port}/v1",
+                                      "--sandbox", "local", "--out", str(out)])
+    try:
+        assert eval_repair.main() == 2
+    finally:
+        srv.shutdown()
+    s = json.loads((out / "results.json").read_text(encoding="utf-8"))["summary"]
+    assert s["llm_ok_calls"] == 0 and s["llm_errors"] == 3
+    assert s["llm_error_samples"] == ["LLM 호출 실패: HTTP 401 User not found."]
+    assert "bad-key" not in (out / "results.json").read_text(encoding="utf-8")
+
+    import summarize_eval
+    summarize_eval.main([str(out / "results.json")])
+    table = capsys.readouterr().out
+    assert "[!WARNING]" in table and "HTTP 401 User not found." in table

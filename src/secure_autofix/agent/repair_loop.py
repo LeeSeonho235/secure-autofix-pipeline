@@ -142,7 +142,7 @@ class RepairAgent:
                 return result
             except (httpx.HTTPError, KeyError, ValueError) as e:
                 # 타임아웃 · 429 · 응답 형식 오류 한 번으로 전체를 끝내지 않고 다음 시도로 넘어간다
-                attempt.error = f"LLM 호출 실패: {type(e).__name__}"
+                attempt.error = f"LLM 호출 실패: {describe_llm_error(e)}"
                 log.warning("시도 %d: %s", n, attempt.error)
                 history.append({"attempt": n, "diff": "", "error": attempt.error})
                 continue
@@ -181,6 +181,20 @@ class RepairAgent:
             log.info("시도 %d: 검증 실패 (%s) → 재시도", n, "; ".join(attempt.verdict.reasons)[:200])
 
         return result
+
+
+def describe_llm_error(e: Exception) -> str:
+    """원인을 알 수 있게 상태 코드와 서버의 오류 메시지를 남긴다 (요청 헤더 · 키는 포함하지 않음)."""
+    if isinstance(e, httpx.HTTPStatusError):
+        msg = ""
+        try:
+            body = e.response.json()
+            err = body.get("error") if isinstance(body, dict) else None
+            msg = (err.get("message") if isinstance(err, dict) else err) or body.get("message", "")
+        except (ValueError, AttributeError):
+            msg = e.response.text
+        return f"HTTP {e.response.status_code} {str(msg or '').strip()[:200]}".strip()
+    return f"{type(e).__name__} {str(e)[:200]}".strip()
 
 
 def scrub(output: str, canary: str | None) -> str:

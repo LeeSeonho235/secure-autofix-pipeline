@@ -149,7 +149,7 @@ def test_llm_error_does_not_abort_loop(repo):
 
     result = RepairAgent(SecureGateway(ScriptedLLM(flaky)), LocalSandbox(), TEST_CMD, max_attempts=3).run(repo)
     assert result.fixed and len(result.attempts) == 2
-    assert result.attempts[0].error == "LLM 호출 실패: ReadTimeout"
+    assert result.attempts[0].error.startswith("LLM 호출 실패: ReadTimeout")
 
 
 # ---------- 리뷰 8번: 샌드박스 환경 변수 · 폴백 ----------
