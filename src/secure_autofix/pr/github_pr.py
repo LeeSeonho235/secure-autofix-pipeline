@@ -29,6 +29,12 @@ def _summary_line(text: str) -> str:
     return lines[-1].replace("|", "/") if lines else ""
 
 
+def _attempt_note(a) -> str:
+    if a.verdict and a.verdict.reasons:
+        return "; ".join(a.verdict.reasons).replace("|", "/")
+    return _summary_line(a.error)
+
+
 def render_pr_body(result: RepairResult, test_command: str, masker: Masker | None = None,
                    ci_run_url: str | None = None) -> str:
     final = result.final
@@ -38,9 +44,18 @@ def render_pr_body(result: RepairResult, test_command: str, masker: Masker | Non
     attempts_rows = "\n".join(
         f"| {a.number} | {'✅ 통과' if a.passed else '❌ 실패'} | "
         f"{(a.sandbox.duration_s if a.sandbox else 0):.1f}s | "
-        f"{_redact(_summary_line(a.error), masker)[:80]} |"
+        f"{_redact(_attempt_note(a), masker)[:100]} |"
         for a in result.attempts
     )
+    base = result.baseline_report
+    final_rep = final.verdict.report if final and final.verdict else None
+    if result.verification_mode == "structured" and base:
+        verify_desc = (f"- 검증 방식: **JUnit 리포트 비교** (기준 실행과 테스트 ID 단위 비교)\n"
+                       f"- 기준: {base.summary()}\n"
+                       f"- 수정 후: {final_rep.summary() if final_rep else '-'}")
+    else:
+        verify_desc = ("- 검증 방식: ⚠️ **종료 코드만 (구조화 검증 불가)** — 테스트 리포트(JUnit)를 얻지 못했습니다. "
+                       "테스트 수 감소 · skip 증가 같은 꼼수를 걸러내지 못하므로 리뷰 시 특히 주의하세요.")
     backend = final.sandbox.backend if final and final.sandbox else "-"
     env_desc = ("Docker 컨테이너 (네트워크 차단, 권한 제거, 리소스 제한)" if backend == "docker"
                 else "로컬 프로세스 (격리 없음, 개발용)")
@@ -60,6 +75,7 @@ def render_pr_body(result: RepairResult, test_command: str, masker: Masker | Non
 ### 샌드박스 검증 결과
 - 테스트 명령: `{test_command}`
 - 실행 환경: {env_desc}
+{verify_desc}
 
 | 시도 | 결과 | 소요 | 비고 |
 |---|---|---|---|

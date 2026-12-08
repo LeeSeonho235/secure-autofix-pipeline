@@ -18,7 +18,7 @@ import subprocess
 import tempfile
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
@@ -34,6 +34,7 @@ class SandboxResult:
     duration_s: float
     timed_out: bool = False
     backend: str = "docker"
+    reports: dict[str, str] = field(default_factory=dict)  # 리포트 폴더에서 읽은 파일 (이름 → 내용)
 
     def tail(self, n_chars: int = 6000) -> str:
         return self.output if len(self.output) <= n_chars else "...(앞부분 생략)...\n" + self.output[-n_chars:]
@@ -41,6 +42,32 @@ class SandboxResult:
 
 class Sandbox(Protocol):
     def run(self, workdir: Path, command: str) -> SandboxResult: ...
+
+
+REPORT_DIRNAME = ".autofix-report"
+REPORT_DIR_ENV = "AUTOFIX_REPORT_DIR"
+MAX_REPORT_BYTES = 5 * 1024 * 1024
+
+
+def prepare_report_dir(mount: Path) -> Path:
+    """실행마다 빈 리포트 폴더를 새로 만든다. 레포에 미리 넣어둔 가짜 리포트는 지운다."""
+    d = mount / REPORT_DIRNAME
+    if d.is_symlink() or d.is_file():
+        d.unlink()
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir()
+    os.chmod(d, 0o777)
+    return d
+
+
+def read_reports(report_dir: Path) -> dict[str, str]:
+    out: dict[str, str] = {}
+    if not report_dir.is_dir():
+        return out
+    for f in sorted(report_dir.iterdir())[:20]:
+        if f.is_file() and not f.is_symlink() and f.stat().st_size <= MAX_REPORT_BYTES:
+            out[f.name] = f.read_text(encoding="utf-8", errors="replace")
+    return out
 
 
 def copy_workspace(src: Path) -> Path:
@@ -80,19 +107,22 @@ class DockerSandbox:
             "--read-only", "--tmpfs", "/tmp:rw,size=256m",
             "--user", self.user,
             "-e", "HOME=/tmp", "-e", "PYTHONDONTWRITEBYTECODE=1",
+            "-e", f"{REPORT_DIR_ENV}=/workspace/{REPORT_DIRNAME}",
             "-v", f"{mount}:/workspace:rw", "-w", "/workspace",
             self.image, "sh", "-c", command,
         ]
 
     def run(self, workdir: Path, command: str) -> SandboxResult:
         mount = copy_workspace(Path(workdir))
+        report_dir = prepare_report_dir(mount)
         name = f"autofix-{uuid.uuid4().hex[:10]}"
         t0 = time.perf_counter()
         try:
             p = subprocess.run(self.build_command(mount, command, name), capture_output=True,
                                text=True, timeout=self.timeout_s)
             out = p.stdout + p.stderr
-            return SandboxResult(p.returncode == 0, p.returncode, out, time.perf_counter() - t0)
+            return SandboxResult(p.returncode == 0, p.returncode, out, time.perf_counter() - t0,
+                                 reports=read_reports(report_dir))
         except subprocess.TimeoutExpired as e:
             subprocess.run([self.docker, "kill", name], capture_output=True)
             out = (e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
@@ -110,16 +140,18 @@ class LocalSandbox:
 
     def run(self, workdir: Path, command: str) -> SandboxResult:
         mount = copy_workspace(Path(workdir))
+        report_dir = prepare_report_dir(mount)
         t0 = time.perf_counter()
         # GITHUB_TOKEN · LLM_API_KEY 등 비밀값이 든 환경 변수를 LLM 이 만든 코드에 넘기지 않는다
         safe = ("PATH", "HOME", "LANG", "LC_ALL", "PYTHONPATH", "VIRTUAL_ENV", "TMPDIR")
         env = {k: os.environ[k] for k in safe if k in os.environ}
         env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env[REPORT_DIR_ENV] = str(report_dir)
         try:
             p = subprocess.run(command, shell=True, cwd=mount, capture_output=True, text=True,
                                timeout=self.timeout_s, env=env)
             return SandboxResult(p.returncode == 0, p.returncode, p.stdout + p.stderr,
-                                 time.perf_counter() - t0, backend="local")
+                                 time.perf_counter() - t0, backend="local", reports=read_reports(report_dir))
         except subprocess.TimeoutExpired:
             return SandboxResult(False, -1, "[sandbox] 시간 초과", time.perf_counter() - t0,
                                  timed_out=True, backend="local")

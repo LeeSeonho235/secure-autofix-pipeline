@@ -72,8 +72,11 @@ def cmd_repair(args) -> int:
     result = agent.run(repo, failure_log)
 
     print(f"\n=== 결과: {result.status} (시도 {len(result.attempts)}회) ===")
+    mode = "JUnit 리포트 비교" if result.verification_mode == "structured" else "종료 코드만 (구조화 검증 불가)"
+    print(f"검증 방식: {mode}")
     for a in result.attempts:
-        print(f"  #{a.number}: {'PASS' if a.passed else 'FAIL'}  마스킹={a.masked_entities}")
+        why = f"  사유={'; '.join(a.verdict.reasons)}" if a.verdict and a.verdict.reasons else ""
+        print(f"  #{a.number}: {'PASS' if a.passed else 'FAIL'}  마스킹={a.masked_entities}{why}")
     if result.diff:
         print("\n--- 검증된 패치 ---\n" + result.diff)
 
@@ -86,7 +89,14 @@ def cmd_repair(args) -> int:
 
         Path(args.output).write_text(json.dumps({
             "status": result.status, "session": result.session_id,
+            "verification": {
+                "mode": result.verification_mode,
+                "note": "" if result.verification_mode == "structured" else "구조화 검증 불가 (종료 코드만 사용)",
+                "baseline": result.baseline_report.to_dict() if result.baseline_report else None,
+            },
             "attempts": [{"n": a.number, "passed": a.passed, "analysis": red(a.analysis),
+                          "verify_reasons": [red(r) for r in (a.verdict.reasons if a.verdict else [])],
+                          "report": a.verdict.report.to_dict() if a.verdict and a.verdict.report else None,
                           "error": red(a.error[-2000:]), "masked": a.masked_entities} for a in result.attempts],
             "diff": red(result.diff),
         }, ensure_ascii=False, indent=2), encoding="utf-8")
