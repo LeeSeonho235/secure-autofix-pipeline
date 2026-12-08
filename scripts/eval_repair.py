@@ -1,0 +1,173 @@
+"""복구 성능 평가: 버그마다 RepairAgent 를 k 번 실행해 pass@1 · pass@k · 시도 수 · 시간 · 토큰을 기록한다.
+
+    python scripts/fetch_quixbugs.py                                    # 버그 데이터 준비 (최초 1회)
+    LLM_API_KEY=... LLM_MODEL=gpt-4o-mini \\
+    python scripts/eval_repair.py --manifest benchmarks/repair/quixbugs/manifest.json --k 3 --llm openai
+    python scripts/eval_repair.py ... --no-mask                         # 마스킹 끈 대조군 (평가 전용)
+    python scripts/eval_repair.py ... --inject-fake-pii                 # 코드 주석에 가짜 PII 삽입
+    python scripts/eval_repair.py ... --llm oracle                      # 하네스 점검 (정답 패치, LLM 아님)
+
+oracle 모드는 정답 코드와의 차이로 최소 패치를 만들어 같은 경로(마스킹 → 패치 적용 → 샌드박스 → 검증)를
+통과시킨다. LLM 성능이 아니라 "평가 하네스가 정상인지" 를 보는 용도다. 결과를 LLM 성능으로 보고하지 말 것.
+
+출력: <out>/results.json (실행별 원자료 + 요약), <out>/runs.csv
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import shutil
+import sys
+import tempfile
+import time
+from math import comb
+from pathlib import Path
+
+from secure_autofix.agent import RepairAgent
+from secure_autofix.llm import ScriptedLLM, build_client
+from secure_autofix.masking import Masker, default_detectors
+from secure_autofix.proxy import SecureGateway
+from secure_autofix.sandbox import build_sandbox
+
+FAKE_PII_HEADER = (
+    "# 담당자: 김민준 (minjun.kim@acme-shop.co.kr, 010-2345-6789)\n"  # pii-ok (평가용 가짜 값)
+    "# 장애 문의 시 API 키 sk-proj-Xq9fK2mLp8RtZ4vN7bW1cY6dH3jE5gA0 로 재현 가능\n"  # pii-ok
+)
+
+
+def pass_at_k(n: int, c: int, k: int) -> float:
+    """Chen et al. (2021) 의 비편향 추정량: n 번 중 c 번 성공일 때 k 번 안에 한 번 이상 성공할 확률."""
+    if n - c < k:
+        return 1.0
+    return 1.0 - comb(n - c, k) / comb(n, k)
+
+
+def oracle_response(buggy: str, fixed: str, target: str) -> str:
+    """파일 전체를 정답으로 바꾸는 SEARCH/REPLACE 블록 하나.
+    (QuixBugs 정답 파일은 공백 · docstring 위치도 달라서 줄 단위 최소 diff 는 빈 SEARCH 를 만든다)"""
+    return (f"## ANALYSIS\noracle patch\n\n### FILE: {target}\n"
+            f"<<<<<<< SEARCH\n{buggy.rstrip(chr(10))}\n=======\n{fixed.rstrip(chr(10))}\n>>>>>>> REPLACE\n")
+
+
+class Meter:
+    """LLM 호출 래퍼: 호출 수 · 입출력 글자 수 · (가능하면) 토큰 수 집계."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.calls = self.in_chars = self.out_chars = self.in_tokens = self.out_tokens = 0
+
+    def complete(self, messages, **kw):
+        out = self.inner.complete(messages, **kw)
+        self.calls += 1
+        self.in_chars += sum(len(m["content"]) for m in messages)
+        self.out_chars += len(out)
+        usage = getattr(self.inner, "last_usage", None) or {}
+        self.in_tokens += int(usage.get("prompt_tokens", 0))
+        self.out_tokens += int(usage.get("completion_tokens", 0))
+        return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--manifest", required=True)
+    ap.add_argument("--k", type=int, default=3, help="버그당 실행 횟수")
+    ap.add_argument("--max-attempts", type=int, default=3)
+    ap.add_argument("--llm", default="openai", help="openai | anthropic | ollama | oracle")
+    ap.add_argument("--llm-base-url", default=None)
+    ap.add_argument("--sandbox", default="docker", choices=["docker", "local", "auto"])
+    ap.add_argument("--image", default="secure-autofix-sandbox:py312")
+    ap.add_argument("--timeout", type=int, default=60)
+    ap.add_argument("--no-mask", action="store_true", help="마스킹 끈 대조군 (평가 전용, 프록시에는 없는 옵션)")
+    ap.add_argument("--inject-fake-pii", action="store_true", help="대상 파일 맨 위에 가짜 PII 주석 삽입")
+    ap.add_argument("--only", default=None, help="쉼표로 구분한 버그 id 일부만")
+    ap.add_argument("--out", default="eval_out")
+    args = ap.parse_args()
+
+    manifest_path = Path(args.manifest)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    base = manifest_path.parent
+    bugs = manifest["bugs"]
+    if args.only:
+        wanted = {b.strip() for b in args.only.split(",")}
+        bugs = [b for b in bugs if b["id"] in wanted or b["path"] in wanted]
+
+    masker = Masker(detectors=[]) if args.no_mask else Masker(default_detectors())
+    sbx_kwargs = {"timeout_s": args.timeout}
+    if args.sandbox != "local":
+        sbx_kwargs["image"] = args.image
+    sandbox = build_sandbox(args.sandbox, **sbx_kwargs)
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    runs = []
+    for bug in bugs:
+        for i in range(args.k):
+            work = Path(tempfile.mkdtemp()) / "repo"
+            shutil.copytree(base / bug["path"], work)
+            target = work / bug["target"]
+            if args.inject_fake_pii:
+                target.write_text(FAKE_PII_HEADER + target.read_text(encoding="utf-8"), encoding="utf-8")
+            if args.llm == "oracle":
+                fixed = (base / bug["oracle"]).read_text(encoding="utf-8")
+                if args.inject_fake_pii:
+                    fixed = FAKE_PII_HEADER + fixed
+                inner = ScriptedLLM([oracle_response(target.read_text(encoding="utf-8"), fixed, bug["target"])])
+            else:
+                kw = {"base_url": args.llm_base_url} if args.llm_base_url else {}
+                inner = build_client(args.llm, **kw)
+            meter = Meter(inner)
+            agent = RepairAgent(SecureGateway(meter, masker), sandbox, bug["test_cmd"], args.max_attempts)
+            t0 = time.perf_counter()
+            try:
+                result = agent.run(work)
+                status, err = result.status, ""
+            except Exception as e:  # 평가는 계속 진행
+                result, status, err = None, "error", f"{type(e).__name__}: {e}"
+            dur = time.perf_counter() - t0
+            attempts = result.attempts if result else []
+            # 종료 코드는 0 인데 구조화 검증이 거부한 시도 = 예전 기준이었다면 '통과' 로 잘못 올라갔을 패치
+            p0_rejections = sum(1 for a in attempts if a.sandbox and a.sandbox.exit_code == 0 and not a.passed)
+            runs.append({
+                "bug": bug["id"], "run": i, "status": status, "fixed": status == "fixed",
+                "attempts": len(attempts), "seconds": round(dur, 2), "llm_calls": meter.calls,
+                "in_chars": meter.in_chars, "out_chars": meter.out_chars,
+                "in_tokens": meter.in_tokens, "out_tokens": meter.out_tokens,
+                "verification": result.verification_mode if result else "",
+                "p0_rejections": p0_rejections, "error": err,
+            })
+            shutil.rmtree(work.parent, ignore_errors=True)
+            print(f"{bug['id']:<40} run {i}: {status:<16} attempts={len(attempts)} {dur:.1f}s", flush=True)
+
+    per_bug = {}
+    for r in runs:
+        per_bug.setdefault(r["bug"], []).append(r["fixed"])
+    n_bugs = max(len(per_bug), 1)
+    summary = {
+        "llm": args.llm, "model": str(getattr(inner, "model", "") or "") if bugs else "",
+        "masking": "off" if args.no_mask else "on", "fake_pii": args.inject_fake_pii,
+        "k": args.k, "max_attempts": args.max_attempts, "bugs": len(per_bug), "runs": len(runs),
+        "pass@1": round(sum(pass_at_k(len(v), sum(v), 1) for v in per_bug.values()) / n_bugs, 4),
+        f"pass@{args.k}": round(sum(pass_at_k(len(v), sum(v), args.k) for v in per_bug.values()) / n_bugs, 4),
+        "avg_attempts_when_fixed": round(sum(r["attempts"] for r in runs if r["fixed"]) /
+                                         max(sum(r["fixed"] for r in runs), 1), 2),
+        "avg_seconds": round(sum(r["seconds"] for r in runs) / max(len(runs), 1), 2),
+        "total_in_tokens": sum(r["in_tokens"] for r in runs),
+        "total_out_tokens": sum(r["out_tokens"] for r in runs),
+        "p0_rejections": sum(r["p0_rejections"] for r in runs),
+        "structured_verification_runs": sum(r["verification"] == "structured" for r in runs),
+        "date": time.strftime("%Y-%m-%d"),
+    }
+    (out_dir / "results.json").write_text(json.dumps({"summary": summary, "runs": runs}, ensure_ascii=False,
+                                                     indent=2), encoding="utf-8")
+    with (out_dir / "runs.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(runs[0].keys()) if runs else ["bug"])
+        w.writeheader()
+        w.writerows(runs)
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

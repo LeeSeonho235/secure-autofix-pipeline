@@ -179,3 +179,55 @@ def test_leftover_counts_mangled_tokens():
     mangled = tok.strip("[]").replace("_", " ")  # LLM 이 괄호를 빼고 공백으로 바꾼 경우
     restored, _ = Masker.unmask(f"{tok} 와 {mangled}", v)
     assert restored.startswith("홍길동") and Masker.leftover(restored, v) == 1
+
+
+# ---------- P2: 오탐 · 누락 ----------
+
+@pytest.mark.parametrize("text", ["고객 정보 조회 실패", "담당자: 이메일 확인 필요", "고객 이메일 user@example.com"])
+def test_p2_common_nouns_are_not_names(text):
+    assert "NAME" not in Masker().mask(text, TokenVault()).counts
+
+
+@pytest.mark.parametrize("text,entity,leaked", [
+    ("Authorization: Basic YWRtaW46c2VjcmV0cGFzcw==", "BASIC_AUTH", "YWRtaW46c2VjcmV0cGFzcw=="),
+    ("user＠example.com", "EMAIL", "user＠example.com"),
+    ("주소: 서울시 강남구 테헤란로 123", "ADDRESS", "테헤란로 123"),
+    ("계좌 110-123-456789", "BANK_ACCOUNT", "110-123-456789"),
+    ("passport M12345678", "PASSPORT", "M12345678"),
+    ("여권번호: M123A4567", "PASSPORT", "M123A4567"),
+])
+def test_p2_missed_entities(text, entity, leaked):
+    v = TokenVault()
+    res = Masker().mask(text, v)
+    assert entity in res.counts and leaked not in res.text
+    assert Masker.unmask(res.text, v)[0] == text  # 원문 위치로 정확히 복원
+
+
+@pytest.mark.parametrize("text", [
+    "account settings updated", "M12345678 build id", "110-123-456789",   # 문맥 없는 숫자 · 코드는 그대로
+    "서울 날씨 맑음", "Basic usage: see docs",
+])
+def test_p2_context_required(text):
+    res = Masker().mask(text, TokenVault())
+    assert not {"BANK_ACCOUNT", "PASSPORT", "ADDRESS", "BASIC_AUTH"} & set(res.counts)
+
+
+def test_nfkc_offsets_map_back_to_original():
+    from secure_autofix.masking.masker import nfkc_with_offsets
+    text = "㈜에이 ０１０-１２３４-５６７８ 끝"
+    norm, offsets = nfkc_with_offsets(text)
+    assert norm.startswith("(주)에이 010-1234-5678")
+    assert [text[offsets[i]] for i in range(3)] == ["㈜", "㈜", "㈜"]
+    v = TokenVault()
+    res = Masker().mask(text, v)
+    assert res.spans[0].value == "０１０-１２３４-５６７８"
+    assert Masker.unmask(res.text, v)[0] == text
+
+
+def test_stopwords_file_is_loaded():
+    from secure_autofix.masking.detectors import _KO_STOPWORDS
+    assert {"정보", "이메일", "주소", "고객"} <= _KO_STOPWORDS
+
+
+def test_fstring_placeholder_is_not_secret():
+    assert Masker().mask('basic = f"x-access-token:{token}".encode()', TokenVault()).spans == []

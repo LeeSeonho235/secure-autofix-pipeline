@@ -18,7 +18,7 @@ import subprocess
 import tempfile
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
@@ -34,6 +34,7 @@ class SandboxResult:
     duration_s: float
     timed_out: bool = False
     backend: str = "docker"
+    reports: dict[str, str] = field(default_factory=dict)  # 리포트 폴더에서 읽은 파일 (이름 → 내용)
 
     def tail(self, n_chars: int = 6000) -> str:
         return self.output if len(self.output) <= n_chars else "...(앞부분 생략)...\n" + self.output[-n_chars:]
@@ -43,25 +44,79 @@ class Sandbox(Protocol):
     def run(self, workdir: Path, command: str) -> SandboxResult: ...
 
 
-def copy_workspace(src: Path) -> Path:
+REPORT_DIRNAME = ".autofix-report"
+REPORT_DIR_ENV = "AUTOFIX_REPORT_DIR"
+MAX_REPORT_BYTES = 5 * 1024 * 1024
+
+
+def prepare_report_dir(mount: Path, owner: tuple[int, int] | None = None) -> Path:
+    """실행마다 빈 리포트 폴더를 새로 만든다. 레포에 미리 넣어둔 가짜 리포트는 지운다."""
+    d = mount / REPORT_DIRNAME
+    if d.is_symlink() or d.is_file():
+        d.unlink()
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(mode=0o755)
+    if owner is not None:
+        os.chown(d, *owner)
+    return d
+
+
+def read_reports(report_dir: Path) -> dict[str, str]:
+    out: dict[str, str] = {}
+    if not report_dir.is_dir():
+        return out
+    for f in sorted(report_dir.iterdir())[:20]:
+        if f.is_file() and not f.is_symlink() and f.stat().st_size <= MAX_REPORT_BYTES:
+            out[f.name] = f.read_text(encoding="utf-8", errors="replace")
+    return out
+
+
+SANDBOX_UID = 1000
+
+
+def copy_workspace(src: Path, owner: tuple[int, int] | None = None) -> Path:
+    """작업 폴더를 임시 위치로 복사한다.
+
+    - 상위 임시 폴더는 0o700 (mkdtemp 기본) → 같은 러너의 다른 사용자는 들어올 수 없다
+    - 원래 권한 비트를 유지한다 (./gradlew, ./run_tests.sh 의 실행 비트 보존). 누구나 쓰기(o+w)는 주지 않는다
+    - owner 를 주면(호스트가 root 일 때) 컨테이너 사용자에게 소유권을 넘겨 쓰기 권한을 준다
+    """
     dst = Path(tempfile.mkdtemp(prefix="autofix-sbx-")) / "workspace"
-    shutil.copytree(src, dst, ignore=IGNORE)
-    os.chmod(dst, 0o777)
-    for root, dirs, files in os.walk(dst):
-        for d in dirs:
-            os.chmod(Path(root) / d, 0o777)
-        for f in files:
-            os.chmod(Path(root) / f, 0o666)
+    shutil.copytree(src, dst, ignore=IGNORE, symlinks=True)
+    if owner is not None:
+        for root, dirs, files in os.walk(dst):
+            for name in [*dirs, *files]:
+                os.lchown(Path(root) / name, *owner)
+        os.chown(dst, *owner)
     return dst
 
 
 class DockerSandbox:
+    """user 를 지정하지 않으면:
+    - 호스트가 일반 사용자 → 컨테이너도 같은 uid:gid 로 실행 (권한 변경 없이 복사본에 쓸 수 있음)
+    - 호스트가 root → 컨테이너는 uid 1000 으로 실행하고 복사본 소유권을 1000 에게 넘김 (컨테이너를 root 로 돌리지 않음)
+
+    선택 하드닝: runtime="runsc"(gVisor), seccomp_profile=<json 경로>, ulimit_nofile, ulimit_fsize(블록 수)
+    """
+
     def __init__(self, image: str = "secure-autofix-sandbox:py312", memory: str = "512m",
                  cpus: str = "1.0", pids_limit: int = 256, timeout_s: int = 300,
-                 network: str = "none", user: str = "1000:1000", docker_bin: str = "docker"):
+                 network: str = "none", user: str | None = None, docker_bin: str = "docker",
+                 runtime: str | None = None, seccomp_profile: str | None = None,
+                 ulimit_nofile: int | None = 1024, ulimit_fsize: int | None = None):
         self.image, self.memory, self.cpus = image, memory, cpus
         self.pids_limit, self.timeout_s, self.network = pids_limit, timeout_s, network
-        self.user, self.docker = user, docker_bin
+        self.docker = docker_bin
+        self.runtime, self.seccomp_profile = runtime, seccomp_profile
+        self.ulimit_nofile, self.ulimit_fsize = ulimit_nofile, ulimit_fsize
+        self._owner: tuple[int, int] | None = None
+        if user is not None:
+            self.user = user
+        elif os.getuid() == 0:
+            self.user = f"{SANDBOX_UID}:{SANDBOX_UID}"
+            self._owner = (SANDBOX_UID, SANDBOX_UID)
+        else:
+            self.user = f"{os.getuid()}:{os.getgid()}"
 
     @staticmethod
     def available(docker_bin: str = "docker") -> bool:
@@ -70,9 +125,21 @@ class DockerSandbox:
         except (OSError, subprocess.TimeoutExpired):
             return False
 
+    def _hardening(self) -> list[str]:
+        opts: list[str] = []
+        if self.runtime:
+            opts += ["--runtime", self.runtime]
+        if self.seccomp_profile:
+            opts += ["--security-opt", f"seccomp={self.seccomp_profile}"]
+        if self.ulimit_nofile:
+            opts += ["--ulimit", f"nofile={self.ulimit_nofile}:{self.ulimit_nofile}"]
+        if self.ulimit_fsize:
+            opts += ["--ulimit", f"fsize={self.ulimit_fsize}:{self.ulimit_fsize}"]
+        return opts
+
     def build_command(self, mount: Path, command: str, name: str) -> list[str]:
         return [
-            self.docker, "run", "--rm", "--name", name,
+            self.docker, "run", "--rm", "--name", name, *self._hardening(),
             "--network", self.network,
             "--memory", self.memory, "--memory-swap", self.memory,
             "--cpus", self.cpus, "--pids-limit", str(self.pids_limit),
@@ -80,19 +147,22 @@ class DockerSandbox:
             "--read-only", "--tmpfs", "/tmp:rw,size=256m",
             "--user", self.user,
             "-e", "HOME=/tmp", "-e", "PYTHONDONTWRITEBYTECODE=1",
+            "-e", f"{REPORT_DIR_ENV}=/workspace/{REPORT_DIRNAME}",
             "-v", f"{mount}:/workspace:rw", "-w", "/workspace",
             self.image, "sh", "-c", command,
         ]
 
     def run(self, workdir: Path, command: str) -> SandboxResult:
-        mount = copy_workspace(Path(workdir))
+        mount = copy_workspace(Path(workdir), owner=self._owner)
+        report_dir = prepare_report_dir(mount, owner=self._owner)
         name = f"autofix-{uuid.uuid4().hex[:10]}"
         t0 = time.perf_counter()
         try:
             p = subprocess.run(self.build_command(mount, command, name), capture_output=True,
                                text=True, timeout=self.timeout_s)
             out = p.stdout + p.stderr
-            return SandboxResult(p.returncode == 0, p.returncode, out, time.perf_counter() - t0)
+            return SandboxResult(p.returncode == 0, p.returncode, out, time.perf_counter() - t0,
+                                 reports=read_reports(report_dir))
         except subprocess.TimeoutExpired as e:
             subprocess.run([self.docker, "kill", name], capture_output=True)
             out = (e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
@@ -110,16 +180,18 @@ class LocalSandbox:
 
     def run(self, workdir: Path, command: str) -> SandboxResult:
         mount = copy_workspace(Path(workdir))
+        report_dir = prepare_report_dir(mount)
         t0 = time.perf_counter()
         # GITHUB_TOKEN · LLM_API_KEY 등 비밀값이 든 환경 변수를 LLM 이 만든 코드에 넘기지 않는다
         safe = ("PATH", "HOME", "LANG", "LC_ALL", "PYTHONPATH", "VIRTUAL_ENV", "TMPDIR")
         env = {k: os.environ[k] for k in safe if k in os.environ}
         env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env[REPORT_DIR_ENV] = str(report_dir)
         try:
             p = subprocess.run(command, shell=True, cwd=mount, capture_output=True, text=True,
                                timeout=self.timeout_s, env=env)
             return SandboxResult(p.returncode == 0, p.returncode, p.stdout + p.stderr,
-                                 time.perf_counter() - t0, backend="local")
+                                 time.perf_counter() - t0, backend="local", reports=read_reports(report_dir))
         except subprocess.TimeoutExpired:
             return SandboxResult(False, -1, "[sandbox] 시간 초과", time.perf_counter() - t0,
                                  timed_out=True, backend="local")

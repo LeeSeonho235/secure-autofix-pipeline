@@ -63,17 +63,22 @@ def cmd_repair(args) -> int:
 
     sbx_kwargs = {"timeout_s": args.timeout}
     if args.sandbox in ("docker", "auto"):
-        sbx_kwargs.update(image=args.image, memory=args.memory, cpus=args.cpus)
+        sbx_kwargs.update(image=args.image, memory=args.memory, cpus=args.cpus, runtime=args.runtime,
+                          seccomp_profile=args.seccomp_profile, ulimit_nofile=args.ulimit_nofile,
+                          ulimit_fsize=args.ulimit_fsize)
     sandbox = build_sandbox(args.sandbox, **sbx_kwargs)
 
     failure_log = Path(args.failure_log).read_text(encoding="utf-8") if args.failure_log else None
     agent = RepairAgent(gateway, sandbox, args.test_cmd, args.max_attempts,
-                        PatchPolicy(allow_test_edits=args.allow_test_edits))
+                        PatchPolicy(allow_test_edits=args.allow_test_edits, allow_new_files=args.allow_new_files))
     result = agent.run(repo, failure_log)
 
     print(f"\n=== 결과: {result.status} (시도 {len(result.attempts)}회) ===")
+    mode = "JUnit 리포트 비교" if result.verification_mode == "structured" else "종료 코드만 (구조화 검증 불가)"
+    print(f"검증 방식: {mode}")
     for a in result.attempts:
-        print(f"  #{a.number}: {'PASS' if a.passed else 'FAIL'}  마스킹={a.masked_entities}")
+        why = f"  사유={'; '.join(a.verdict.reasons)}" if a.verdict and a.verdict.reasons else ""
+        print(f"  #{a.number}: {'PASS' if a.passed else 'FAIL'}  마스킹={a.masked_entities}{why}")
     if result.diff:
         print("\n--- 검증된 패치 ---\n" + result.diff)
 
@@ -86,16 +91,27 @@ def cmd_repair(args) -> int:
 
         Path(args.output).write_text(json.dumps({
             "status": result.status, "session": result.session_id,
+            "verification": {
+                "mode": result.verification_mode,
+                "note": "" if result.verification_mode == "structured" else "구조화 검증 불가 (종료 코드만 사용)",
+                "baseline": result.baseline_report.to_dict() if result.baseline_report else None,
+            },
             "attempts": [{"n": a.number, "passed": a.passed, "analysis": red(a.analysis),
+                          "verify_reasons": [red(r) for r in (a.verdict.reasons if a.verdict else [])],
+                          "report": a.verdict.report.to_dict() if a.verdict and a.verdict.report else None,
                           "error": red(a.error[-2000:]), "masked": a.masked_entities} for a in result.attempts],
             "diff": red(result.diff),
         }, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    ci_url = None
+    if os.getenv("GITHUB_RUN_ID"):
+        ci_url = f"{os.getenv('GITHUB_SERVER_URL', 'https://github.com')}/{os.getenv('GITHUB_REPOSITORY')}/actions/runs/{os.getenv('GITHUB_RUN_ID')}"
+    if result.fixed and args.pr_bundle:
+        from .pr import build_bundle
+        build_bundle(result, args.test_cmd, _masker(args), ci_url).save(args.pr_bundle)
+        print(f"\nPR 번들 저장: {args.pr_bundle}  (PR 은 'secure-autofix create-pr --bundle' 단계에서 생성)")
     if result.fixed and (args.create_pr or args.dry_run_pr):
         from .pr import GitHubPRCreator
-        ci_url = None
-        if os.getenv("GITHUB_RUN_ID"):
-            ci_url = f"{os.getenv('GITHUB_SERVER_URL', 'https://github.com')}/{os.getenv('GITHUB_REPOSITORY')}/actions/runs/{os.getenv('GITHUB_RUN_ID')}"
         pr = GitHubPRCreator(repo, base_branch=args.base_branch, masker=_masker(args)).create(
             result, args.test_cmd, dry_run=args.dry_run_pr, ci_run_url=ci_url)
         if args.dry_run_pr:
@@ -105,6 +121,17 @@ def cmd_repair(args) -> int:
         else:
             print(f"\nPR 생성: {pr.url}")
     return 0 if result.status in ("fixed", "already_passing") else 1
+
+
+def cmd_create_pr(args) -> int:
+    from .pr import GitHubPRCreator, PRBundle
+    bundle_dir = Path(args.bundle)
+    if not (bundle_dir / "bundle.json").is_file():
+        print("PR 번들이 없습니다 (복구 실패 또는 이미 통과). PR 을 만들지 않습니다.")
+        return 0
+    pr = GitHubPRCreator(Path(args.repo).resolve(), base_branch=args.base_branch).open(PRBundle.load(bundle_dir))
+    print(f"PR 생성: {pr.url}")
+    return 0
 
 
 def cmd_scan(args) -> int:
@@ -144,6 +171,12 @@ def main(argv: list[str] | None = None) -> int:
     masking_opts(p)
     p.set_defaults(func=cmd_mask)
 
+    p = sub.add_parser("create-pr", help="저장된 PR 번들로 브랜치 · 커밋 · PR 생성 (GITHUB_TOKEN 필요)")
+    p.add_argument("--bundle", required=True)
+    p.add_argument("--repo", default=".")
+    p.add_argument("--base-branch", default=None)
+    p.set_defaults(func=cmd_create_pr)
+
     p = sub.add_parser("scan", help="레포의 시크릿 · 개인정보 검사 (커밋 전 훅 · CI)")
     p.add_argument("--repo", default=".")
     p.add_argument("--staged", action="store_true", help="스테이징된 파일만")
@@ -164,10 +197,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--memory", default="512m")
     p.add_argument("--cpus", default="1.0")
     p.add_argument("--timeout", type=int, default=300)
+    p.add_argument("--runtime", default=None, help="Docker 런타임 (예: runsc = gVisor)")
+    p.add_argument("--seccomp-profile", default=None, help="seccomp 프로필 JSON 경로")
+    p.add_argument("--ulimit-nofile", type=int, default=1024)
+    p.add_argument("--ulimit-fsize", type=int, default=None, help="파일 크기 상한 (블록 수)")
     p.add_argument("--allow-test-edits", action="store_true")
+    p.add_argument("--allow-new-files", action="store_true", help="패치가 새 파일을 만드는 것을 허용 (보호 목록은 그대로)")
     p.add_argument("--create-pr", action="store_true")
     p.add_argument("--dry-run-pr", action="store_true", help="PR 을 만들지 않고 본문만 파일로 저장")
     p.add_argument("--pr-body-out", default=None)
+    p.add_argument("--pr-bundle", default=None,
+                   help="PR 을 직접 만들지 않고 번들 폴더로 저장 (토큰 없는 단계에서 사용)")
     p.add_argument("--base-branch", default=None)
     p.add_argument("--output", default=None, help="결과 JSON 저장 경로")
     masking_opts(p)

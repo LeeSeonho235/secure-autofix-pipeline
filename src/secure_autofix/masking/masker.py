@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
@@ -18,7 +19,8 @@ ENTITY_PRIORITY = {
     "PRIVATE_KEY": 100, "AWS_ACCESS_KEY": 95, "GITHUB_TOKEN": 95, "API_KEY": 95,
     "SLACK_TOKEN": 95, "GOOGLE_API_KEY": 95, "JWT": 90, "DB_URL": 90, "BEARER": 90,
     "URL_CREDENTIAL": 90, "SECRET": 85,
-    "RRN": 80, "CARD": 80, "EMAIL": 70, "PHONE": 70, "NAME": 60, "IP": 50,
+    "RRN": 80, "CARD": 80, "BASIC_AUTH": 90, "PASSPORT": 80, "BANK_ACCOUNT": 75, "ADDRESS": 65,
+    "EMAIL": 70, "PHONE": 70, "NAME": 60, "IP": 50,
     "ORG": 40, "LOCATION": 40,
 }
 
@@ -34,6 +36,20 @@ class MaskResult:
         for s in self.spans:
             out[s.entity] = out.get(s.entity, 0) + 1
         return out
+
+
+def nfkc_with_offsets(text: str) -> tuple[str, list[int]]:
+    """NFKC 정규화 문자열과, 정규화 문자열의 각 위치가 원문 몇 번째 문자에서 왔는지의 표.
+    글자 단위로 정규화하므로 한 글자가 여러 글자로 바뀌어도(㈜ → (주)) 위치가 어긋나지 않는다."""
+    if unicodedata.is_normalized("NFKC", text):
+        return text, []
+    out: list[str] = []
+    offsets: list[int] = []
+    for i, ch in enumerate(text):
+        n = unicodedata.normalize("NFKC", ch)
+        out.append(n)
+        offsets.extend([i] * len(n))
+    return "".join(out), offsets
 
 
 def resolve_overlaps(spans: Iterable[Span]) -> list[Span]:
@@ -58,9 +74,16 @@ class Masker:
         self.entities = set(entities) if entities else None
 
     def detect(self, text: str) -> list[Span]:
+        # 전각 문자(＠, ０１０) 등을 NFKC 로 정규화한 사본에서 탐지하고, 원문 위치로 되돌린다
+        norm, offsets = nfkc_with_offsets(text)
         spans: list[Span] = []
         for d in self.detectors:
-            spans.extend(d.detect(text))
+            for s in d.detect(norm):
+                if norm is text:
+                    spans.append(s)
+                    continue
+                start, end = offsets[s.start], offsets[s.end - 1] + 1
+                spans.append(Span(start, end, s.entity, text[start:end], s.score, s.source))
         spans = [
             s for s in spans
             if s.value not in self.allowlist

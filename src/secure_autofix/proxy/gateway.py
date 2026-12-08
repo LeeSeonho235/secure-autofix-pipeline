@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -69,6 +70,38 @@ class SecureGateway:
         for token, value in vault.tokens.items():
             if len(value) >= 4 and value in blob:
                 raise PermissionError(f"마스킹 누락 감지: {token} 의 원본 값이 외부 전송 데이터에 남아 있음")
+
+    def chat_stream(self, messages: Messages, vault: TokenVault, session_id: str | None = None,
+                    **kwargs) -> Iterator[str]:
+        """스트리밍 버전. 마스킹과 누출 검사는 첫 조각을 내보내기 전에 끝낸다(여기서 실패하면 예외).
+        반환된 이터레이터를 돌면 복원된 텍스트 조각이 나온다."""
+        from .limits import StreamRestorer
+        t0 = time.perf_counter()
+        masked, counts = self.mask_messages(messages, vault)
+        self._assert_no_leak(masked, vault)
+        if not hasattr(self.llm, "stream"):
+            raise ValueError("이 LLM 클라이언트는 스트리밍을 지원하지 않습니다")
+        upstream = self.llm.stream(masked, **kwargs)
+
+        def gen() -> Iterator[str]:
+            restorer = StreamRestorer(vault)
+            parts: list[str] = []
+            for piece in upstream:
+                if out := restorer.feed(piece):
+                    parts.append(out)
+                    yield out
+            if tail := restorer.flush():
+                parts.append(tail)
+                yield tail
+            leftover = Masker.leftover("".join(parts), vault)
+            self.audit.write({
+                "ts": time.time(), "session": session_id, "entities": counts, "stream": True,
+                "vault_size": len(vault), "fingerprints": vault.fingerprints(),
+                "unknown_tokens": len(restorer.unknown), "leftover_tokens": leftover,
+                "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
+            })
+
+        return gen()
 
     def chat(self, messages: Messages, vault: TokenVault | None = None,
              session_id: str | None = None, **kwargs) -> GatewayResponse:

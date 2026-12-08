@@ -43,8 +43,9 @@ flowchart LR
     LLM --> RESTORE
     RESTORE --> PATCH[Patcher<br/>SEARCH/REPLACE 적용<br/>테스트 수정 금지 정책]
     PATCH --> SBX[🐳 Docker Sandbox<br/>network none · cap-drop ALL<br/>read-only · 비루트 · 시간 제한]
-    SBX -- 실패 --> COL
-    SBX -- 통과 --> PR[자동 PR<br/>원인 분석 · diff · 테스트 결과 · 마스킹 통계]
+    SBX --> VER{결과 검증<br/>기준 vs 수정 후<br/>JUnit 테스트 ID 비교}
+    VER -- 실패 + 사유 --> COL
+    VER -- 통과 --> PR[자동 PR<br/>원인 분석 · diff · 검증 결과 · 마스킹 통계]
     PR --> HUMAN[👀 개발자 리뷰 & 머지]
 ```
 
@@ -70,7 +71,7 @@ git clone https://github.com/<YOUR_ID>/secure-autofix-pipeline.git
 cd secure-autofix-pipeline
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                    # 111개 테스트
+pytest                    # 217개 테스트
 ```
 
 ### 1) 마스킹 미리보기
@@ -110,7 +111,8 @@ secure-autofix repair \
 ```
 ```
 === 결과: fixed (시도 2회) ===
-  #1: FAIL  마스킹={'NAME': 2, 'EMAIL': 2, 'PHONE': 2, 'API_KEY': 1, 'DB_URL': 1}
+검증 방식: JUnit 리포트 비교
+  #1: FAIL  마스킹={'NAME': 2, 'EMAIL': 2, 'PHONE': 2, 'API_KEY': 1, 'DB_URL': 1}  사유=기준에서 실패하던 테스트가 아직 통과하지 않음: tests.test_discount::test_coupon_boundary (failed); 종료 코드 1
   #2: PASS  마스킹={'NAME': 2, 'EMAIL': 2, 'PHONE': 2, 'API_KEY': 1, 'DB_URL': 1}
 
 --- 검증된 패치 ---
@@ -119,6 +121,8 @@ secure-autofix repair \
 -    return total > COUPON_THRESHOLD
 +    return total >= COUPON_THRESHOLD
 ```
+
+"고쳐졌다" 는 종료 코드가 아니라 **테스트 결과 비교**로 판정합니다. 수정 전(기준) 실행과 수정 후 실행의 JUnit 리포트를 테스트 ID 단위로 비교해서, 실패하던 테스트가 모두 통과하고 · 통과하던 테스트가 깨지지 않고 · 테스트 수가 줄지 않고 · skip 이 늘지 않아야 통과입니다. 그래서 `os._exit(0)` 이나 모듈 통째 skip 같은 꼼수 패치는 통과하지 못합니다. pytest 가 아닌 테스트 명령은 JUnit XML 을 `$AUTOFIX_REPORT_DIR` 에 쓰게 해야 하며, 그렇지 않으면 종료 코드로만 판정하고 결과와 PR 에 "구조화 검증 불가" 를 표시합니다.
 
 Docker 가 없으면 `--sandbox local` (격리 없음, 개발용)로 실행할 수 있습니다.
 GitHub 에서는 **Actions → Autofix Demo → Run workflow** 로 같은 데모를 돌리고 PR 본문을 Job Summary 에서 볼 수 있습니다.
@@ -158,18 +162,22 @@ curl localhost:8080/v1/chat/completions -H "Authorization: Bearer $OPENAI_API_KE
 
 | 엔드포인트 | 설명 |
 |---|---|
-| `POST /v1/chat/completions` | OpenAI 호환. 마스킹 → 전달 → 복원 |
+| `POST /v1/chat/completions` | OpenAI 호환. 마스킹 → 전달 → 복원. `stream=true` 지원 |
 | `POST /v1/mask` | 마스킹 결과 미리보기 |
 | `GET /healthz` | 헬스 체크 |
 
 `X-Session-Id` 헤더가 같으면 여러 요청에 걸쳐 같은 값이 같은 토큰을 받습니다. 세션은 **프록시 키별로 분리**되므로 다른 사람이 세션 ID 를 알아도 내 원본 값을 꺼낼 수 없습니다.
 
 - `messages` 외에는 `model`, `temperature`, `max_tokens` 같은 숫자 · 설정 필드만 통과시킵니다. `tools`, `response_format` 처럼 자유 텍스트가 들어가는 필드는 마스킹을 지원하기 전까지 400 으로 거부합니다.
-- `EGRESS_MODE=local_only` 로 두면 LLM 클라이언트가 사설망 · localhost 외의 주소로는 아예 요청을 보내지 못합니다 (Ollama · vLLM 사내 운영 시 "외부 전송 0건" 보장). 송신 건수는 `/healthz` 에서 볼 수 있습니다.
+- 스트리밍(`stream=true`)도 마스킹 · 복원됩니다. 토큰이 청크 경계에서 잘려도 잠시 버퍼에 모았다가 복원해서 내보냅니다.
+- 요청 본문은 1MB(`PROXY_MAX_BODY_BYTES`)를 넘으면 413, 프록시 키마다 분당 60회(`PROXY_RATE_LIMIT`)를 넘으면 429 입니다.
+- `EGRESS_MODE=local_only` 로 두면 LLM 클라이언트가 사설망 · localhost 외의 주소로는 요청을 보내지 못합니다. `ollama` 같은 이름은 실제로 DNS 를 조회해서 **모든 IP 가 사설망일 때만** 허용하고, 조회에 실패하면 막습니다. 검사와 연결 사이에 DNS 응답이 바뀌는 공격(DNS rebinding)까지 막으려면 이름 대신 IP 로 설정하세요. 송신 건수는 `/healthz` 에서 볼 수 있습니다.
 
 ### 5) 내 레포의 CI 에 붙이기
 
-[`examples/workflows/autofix-on-failure.yml`](examples/workflows/autofix-on-failure.yml) 을 대상 레포의 `.github/workflows/autofix.yml` 로 복사하고 `LLM_API_KEY` 시크릿을 등록하면, `CI` 워크플로가 실패할 때마다 복구 PR 이 열립니다.
+[`examples/workflows/autofix-on-failure.yml`](examples/workflows/autofix-on-failure.yml) 을 대상 레포의 `.github/workflows/autofix.yml` 로 복사하고, `LLM_API_KEY` 시크릿과 `AUTOFIX_REF` 변수(설치할 secure-autofix 의 **태그나 커밋 SHA**)를 등록하면 `CI` 워크플로가 실패할 때마다 복구 PR 이 열립니다. 테스트 명령과 샌드박스 이미지는 `AUTOFIX_TEST_CMD`, `AUTOFIX_SANDBOX_IMAGE` 변수로 바꿀 수 있습니다.
+
+이 워크플로는 LLM 을 부르고 패치를 실행하는 **복구 단계에는 GitHub 토큰을 주지 않고**, 별도의 **PR 단계(LLM 키 없음)** 에서만 토큰으로 push · PR 을 만듭니다. 사용하는 GitHub Action 은 모두 커밋 SHA 로 고정되어 있습니다.
 
 ---
 
@@ -187,6 +195,13 @@ curl localhost:8080/v1/chat/completions -H "Authorization: Bearer $OPENAI_API_KE
 | `SECRET` | `password = "Wq8#mZ2!"`, `export DB_PASSWORD=hunter2hunter2` | 키 이름 + 엔트로피 (환경변수 참조 · 타입 표기 · 속성 접근 등 코드는 제외) |
 | `BEARER` | `Authorization: Bearer abcd…` | 정규식 |
 | `URL_CREDENTIAL` | `https://admin:비밀번호@host` 의 비밀번호 | 정규식 (DB 주소는 `DB_URL` 이 통째로) |
+| `BASIC_AUTH` | `Authorization: Basic YWRt…` | 정규식 (Authorization 문맥) |
+| `ADDRESS` | 서울시 강남구 테헤란로 123 | 시/도 + 시/군/구 + 도로명 + 번호 |
+| `BANK_ACCOUNT` | 계좌 110-123-456789 | `계좌` · `account` 문맥이 있을 때만 |
+| `PASSPORT` | 여권번호 M12345678, M123A4567 | `여권` · `passport` 문맥이 있을 때만 |
+
+탐지는 전각 문자(`＠`, `０１０`)를 NFKC 로 정규화한 사본에서 하고, 결과 위치를 원문으로 되돌려 치환합니다.
+이름 탐지에서 제외할 일반 명사(정보, 이메일, 주소 등)는 [`ko_name_stopwords.txt`](src/secure_autofix/masking/data/ko_name_stopwords.txt) 에서 관리합니다.
 | `IP` | 10.0.3.12 | 정규식 (127.0.0.1 등 허용 목록) |
 
 NER 모델 사용: `pip install -e ".[ner]"` 후 `--ner --ner-model <HuggingFace 모델>`.
@@ -196,18 +211,22 @@ NER 모델 사용: `pip install -e ".[ner]"` 후 `--ner --ner-model <HuggingFace
 ## 평가
 
 ```bash
-python scripts/eval_masking.py benchmarks/pii_samples.jsonl --show-errors
+python scripts/eval_masking.py --show-errors        # dev, holdout 을 따로 출력
 ```
 
-현재 포함된 41개 샘플(로그·코드·한국어 문장, 민감정보 없는 음성 샘플 16개 포함)에서:
+데이터는 두 벌입니다. **dev** 는 규칙을 만들고 고칠 때 보는 데이터, **holdout** 은 규칙 수정에 쓰지 않는 데이터입니다.
 
-| 지표 | 값 |
-|---|---|
-| 전체 Precision / Recall / F1 | 1.00 / 1.00 / 1.00 |
-| 누출률 (민감정보 원본이 남은 샘플) | 0 / 25 |
-| 오탐률 (음성 샘플에서 마스킹 발생) | 0 / 16 |
+| 데이터셋 | 누출률 | 오탐률 |
+|---|---|---|
+| dev (51개) | 6.1% (2/33) | 0.0% (0/18) |
+| holdout (35개), 규칙 수정 전 | 64.3% (9/14) | 28.6% (6/21) |
+| holdout (35개), 규칙 수정 후 | **21.4% (3/14)** | **4.8% (1/21)** |
 
-> ⚠️ 이 데이터셋은 규칙을 만들면서 함께 작성한 소규모 샘플이라 점수가 낙관적입니다. 실제로 외부 코드 리뷰에서 이 샘플에 없던 누락 4건(Bearer 토큰, URL 비밀번호, 숫자 섞인 비밀번호, 외국인등록번호)이 나왔고, 규칙을 고친 뒤 그 사례를 샘플에 추가했습니다. 최종 보고서에는 **별도로 수집한 테스트셋**(실제 CI 로그 형식, 한국어 이름이 문맥 없이 등장하는 경우 등)으로 다시 측정하고, NER 사용/미사용을 비교하는 것을 권장합니다. 평가 계획은 [`docs/roadmap.md`](docs/roadmap.md) 참고.
+예전 README 에는 한 벌의 데이터로 "누출 0%, 오탐 0%" 라고 적었는데, 규칙을 만들 때 본 데이터로 잰 숫자라 실제와 달랐습니다. holdout 에서 남은 실패(문맥 없는 이름, `DB_PASS` 같은 키 이름, "관리자 권한")는 holdout 을 공정하게 유지하려고 일부러 고치지 않았습니다. CI 는 holdout 누출률 25% · 오탐률 10% 를 넘으면 실패합니다.
+
+복구 성능 평가(QuixBugs, pass@k, 마스킹 ON/OFF 비교)는 [`docs/evaluation.md`](docs/evaluation.md) 에 있습니다. 평가 장치는 정답 패치로 20/20 동작을 확인했지만, **실제 LLM 성능은 아직 측정하지 않았습니다** (API 키 필요).
+
+> ⚠️ holdout 도 우리 팀이 썼기 때문에 완전히 독립된 데이터는 아닙니다. 최종 보고서에는 규칙을 보지 않은 사람이 실제 CI 로그 · 코드 주석에서 모은 샘플로 다시 재는 것을 권장합니다.
 
 ---
 
@@ -220,9 +239,11 @@ python scripts/eval_masking.py benchmarks/pii_samples.jsonl --show-errors
 - **아티팩트 재마스킹**: PR 본문뿐 아니라 결과 JSON(`--output`)도 다시 가린 뒤 저장합니다.
 - **레포 시크릿 검사**: `secure-autofix scan` 으로 커밋 · CI 단계에서 키 · 토큰이 레포에 들어가는 것 자체를 막습니다. 찾은 값은 앞 4글자만 출력하고, 일부러 넣은 가짜 값은 줄 끝에 `pii-ok` 를 적습니다.
 - **샌드박스 격리**: `--network none`, `--cap-drop ALL`, `no-new-privileges`, `--read-only`, 비루트(uid 1000), 메모리·CPU·PID·시간 제한. 원본 레포가 아닌 **복사본**을 마운트합니다.
-- **테스트 조작 금지**: 에이전트가 테스트 파일 · `conftest.py` · CI 설정 · 테스트 실행 설정(`pytest.ini`, `pyproject.toml`, `setup.cfg`, `package.json` 등)을 수정하면 패치를 거부합니다 ("테스트를 지우거나 skip 해서 통과" 방지). 대소문자 · 경로 구분자 차이로 우회할 수 없습니다. 대신 **의존성 버그는 에이전트가 고칠 수 없다**는 트레이드오프가 있습니다.
+- **결과 기반 검증 (주 방어선)**: 종료 코드가 아니라 기준 · 수정 후 JUnit 리포트를 테스트 ID 단위로 비교합니다. 강제 종료 · skip · 테스트 수 줄이기로는 통과할 수 없습니다. 단, 테스트 대상 코드는 테스트와 같은 프로세스에서 돌기 때문에 **작정하고 리포트 파일을 위조하는 악성 패치까지는 막지 못합니다.** 마지막 방어선은 사람의 리뷰입니다.
+- **테스트 조작 금지 (보조 방어선)**: 테스트 파일 · `conftest.py` · CI · 테스트 실행 설정(`pytest.ini`, `.pytest.ini`, `pyproject.toml`, `setup.cfg`, `Makefile`, `.coveragerc` 등) · 인터프리터 자동 실행 파일(`sitecustomize.py`, `*.pth`) · 의존성 파일(`requirements*.txt`, `setup.py`) · Docker 설정 수정을 거부합니다. 새 파일 생성은 `--allow-new-files` 없이는 금지, 심볼릭 링크를 통한 수정도 거부합니다. 대신 **의존성 버그는 에이전트가 고칠 수 없다**는 트레이드오프가 있습니다 (샌드박스는 네트워크가 막혀 있어 의존성을 바꿔도 검증할 수 없음).
 - **샌드박스 환경 변수 차단**: 패치된 코드는 `GITHUB_TOKEN`, `LLM_API_KEY` 등을 볼 수 없습니다. CI 에서는 Docker 가 없을 때 격리 없는 실행으로 넘어가지 않습니다.
-- **CI 워크플로 보안**: 포크에서 온 실행은 무시하고, 브랜치 이름 같은 외부 입력은 쉘에 직접 넣지 않고 환경 변수로 넘깁니다 (쉘 인젝션 방지).
+- **샌드박스 파일 권한**: 복사본의 원래 권한(실행 비트 포함)을 유지하고, 누구나 쓸 수 있는 파일을 만들지 않습니다. 컨테이너는 root 가 아닌 사용자로 돌고, 필요하면 gVisor(`--runtime runsc`) · seccomp 프로필 · ulimit 을 추가할 수 있습니다.
+- **CI 워크플로 보안**: 포크에서 온 실행은 무시하고, 외부 입력은 환경 변수로만 넘기며(쉘 인젝션 방지), 모든 Action 은 커밋 SHA 로 고정합니다. checkout 은 토큰을 디스크에 남기지 않고, 복구 단계와 PR 단계의 비밀값을 분리합니다.
 - **경로 탈출 금지**: `../`, 절대 경로, `.git/` 수정 차단.
 - **PR 본문 재마스킹**: LLM 의 원인 분석에 복원된 민감정보가 섞여도 PR 본문에는 다시 가려서 올립니다.
 - **Human-in-the-loop**: 자동 머지·배포는 하지 않습니다.
@@ -235,8 +256,8 @@ python scripts/eval_masking.py benchmarks/pii_samples.jsonl --show-errors
 secure-autofix-pipeline/
 ├── src/secure_autofix/
 │   ├── masking/      detectors.py  masker.py  vault.py
-│   ├── proxy/        gateway.py  app.py
-│   ├── agent/        collector.py  prompts.py  patcher.py  repair_loop.py
+│   ├── proxy/        gateway.py  app.py  limits.py
+│   ├── agent/        collector.py  prompts.py  patcher.py  repair_loop.py  verify.py
 │   ├── sandbox/      runner.py
 │   ├── pr/           github_pr.py
 │   ├── llm/          clients.py  egress.py
@@ -246,8 +267,8 @@ secure-autofix-pipeline/
 ├── examples/
 │   ├── buggy_shop/             # 데모용 버그 프로젝트 + Mock LLM 응답
 │   └── workflows/              # 대상 레포용 GitHub Actions 템플릿
-├── benchmarks/pii_samples.jsonl
-├── scripts/eval_masking.py
+├── benchmarks/                 # pii_dev.jsonl, pii_holdout.jsonl (repair/ 는 내려받아 생성)
+├── scripts/                    # eval_masking.py, eval_repair.py, fetch_quixbugs.py
 ├── docker/                     # sandbox / proxy Dockerfile
 ├── docker-compose.yml
 └── docs/                       # 아키텍처, 로드맵
@@ -267,7 +288,10 @@ secure-autofix-pipeline/
 
 ## 한계와 향후 과제
 
-- 스트리밍 응답(`stream=true`)과 `tools` · `response_format` 필드는 아직 지원하지 않습니다.
+- `tools` · `response_format` 필드는 아직 마스킹하지 못해 거부합니다.
+- 결과 기반 검증은 리포트를 위조하는 악성 패치까지는 막지 못합니다 (사람 리뷰 필요).
+- 속도 제한은 프로세스 메모리 기반이라 프록시를 여러 대 띄우면 대수만큼 늘어납니다.
+- 실제 LLM 의 복구 성공률은 아직 측정하지 않았습니다 ([`docs/evaluation.md`](docs/evaluation.md)).
 - 마스킹은 탐지한 것만 가립니다. 탐지기가 놓친 값은 그대로 나갑니다 (레포 시크릿 검사 · 이름 목록으로 보완).
 - 문맥 없이 등장하고 이름 목록에도 없는 한국어 이름은 규칙으로 잡기 어렵습니다 → 한국어 NER 모델 파인튜닝이 다음 단계입니다.
 - 현재 샌드박스 기본 이미지는 Python 프로젝트 기준입니다. 다른 언어는 이미지와 `--test-cmd` 만 바꾸면 됩니다.

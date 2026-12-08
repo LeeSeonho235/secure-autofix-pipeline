@@ -14,6 +14,7 @@ import math
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 
@@ -88,6 +89,22 @@ DEFAULT_PATTERNS: list[Pattern] = [
     # 주민등록번호(뒷자리 1-4) + 외국인등록번호(5-8)
     Pattern("RRN", re.compile(r"(?<!\d)\d{6}-?[1-8]\d{6}(?!\d)"), validator=_rrn_ok),
     Pattern("BEARER", re.compile(r"(?i)\bBearer\s+([A-Za-z0-9._~+/=-]{16,})"), group=1),
+    # Authorization 헤더의 Basic 인증 (base64 의 id:password)
+    Pattern("BASIC_AUTH", re.compile(
+        r"(?i)authorization[\"']?\s*[:=]\s*[\"']?basic\s+([A-Za-z0-9+/]{8,}={0,2})"), group=1),
+    # 계좌 · 여권은 숫자/문자 모양만으로는 오탐이 많아 문맥 키워드가 있을 때만 잡는다
+    Pattern("BANK_ACCOUNT", re.compile(
+        r"(?i)(?:계좌|account)[^\d\n]{0,15}(\d{2,6}-\d{2,6}-\d{2,7}(?:-\d{1,3})?)(?![\d-])"), group=1),
+    Pattern("PASSPORT", re.compile(
+        r"(?i)(?:여권|passport)[^\w\n]{0,15}(?:(?:번호|no\.?|number)[^\w\n]{0,5})?"
+        r"\b([A-Z]\d{8}|[A-Z]\d{3}[A-Z]\d{4})\b"), group=1),
+    # 도로명 주소: 시/도 + 시/군/구(1~2단계) + (읍/면/동) + 도로명(로/길) + 건물번호
+    Pattern("ADDRESS", re.compile(
+        r"(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주"
+        r"|충청[남북]|전라[남북]|경상[남북])"
+        r"(?:특별시|광역시|특별자치시|특별자치도|도|시)?"
+        r"(?:\s+[가-힣]{1,6}(?:시|군|구)){1,2}(?:\s+[가-힣0-9]{1,8}(?:읍|면|동))?"
+        r"\s+[가-힣0-9]{1,10}(?:로|길)(?:\s*\d{1,4}(?:번길|길))?\s*\d{1,5}(?:-\d{1,4})?")),
     # 임의 스킴 URL 의 비밀번호 부분 (예: https 주소의 user:pass@ 부분). DB 스킴은 위 DB_URL 이 통째로 잡는다
     Pattern("URL_CREDENTIAL", re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s:@/]+:([^\s@/]+)@"), group=1),
     Pattern("CARD", re.compile(r"(?<!\d)(?:\d{4}[- ]?){3}\d{1,4}(?!\d)"), validator=_luhn_ok),
@@ -144,7 +161,7 @@ _KV_SECRET = re.compile(
 _NON_SECRET_VALUE = re.compile(
     r"""(?ix)^(
         os\.environ.* | os\.getenv.* | getenv.* | process\.env.* | env\(.* |
-        \$\{.* | \$[A-Z_]+ | <[^>]+> | \[[A-Z_]+_\d+_[0-9a-f]{6}\] |
+        \$\{.* | \$[A-Z_]+ | \{.* | <[^>]+> | \[[A-Z_]+_\d+_[0-9a-f]{6}\] |
         none | null | true | false | changeme | example | xxx+ | \*+ |
         self\..* | settings\..* | config\..*
     )$"""
@@ -193,12 +210,16 @@ _KO_NAME_SUFFIX = re.compile(r"(?<![가-힣])(?P<name>[가-힣]{2,3})(?=\s?(?:�
 _KO_SURNAMES = set(
     "김이박최정강조윤장임한오서신권황안송류전홍고문양손배백허유남심노하곽성차주우구민진나지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국어은편용예봉경사부황보남궁제갈선우독고"
 )
-_KO_STOPWORDS = {
-    "고객님", "사용자", "관리자", "담당자", "작성자", "여러분", "선생님", "회원님",
-    # "~님/~씨" 앞에 오는 일반 명사 (이름 아님)
-    "고객", "회원", "손님", "선생", "교수", "사장", "부장", "과장", "차장", "팀장", "기사", "환자",
-    "학생", "이용자", "구매자", "판매자", "신청자", "수신자", "발신자", "작가",
-}
+def _load_stopwords() -> frozenset[str]:
+    path = Path(__file__).with_name("data") / "ko_name_stopwords.txt"
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return frozenset()
+    return frozenset(w for line in lines if (w := line.split("#", 1)[0].strip()))
+
+
+_KO_STOPWORDS = _load_stopwords()
 
 
 class KoreanNameContextDetector:

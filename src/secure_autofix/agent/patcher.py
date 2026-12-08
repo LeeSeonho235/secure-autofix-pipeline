@@ -64,21 +64,35 @@ def parse_response(text: str) -> ParsedResponse:
     return ParsedResponse(analysis, edits)
 
 
+def _anywhere(*names: str) -> tuple[str, ...]:
+    """레포 루트와 모든 하위 폴더에서 일치 (fnmatch 의 * 는 / 도 포함한다)."""
+    return tuple(g for n in names for g in (n, f"*/{n}"))
+
+
 @dataclass
 class PatchPolicy:
-    """에이전트가 '테스트를 지워서 통과시키는' 꼼수를 쓰지 못하게 막는 정책."""
+    """에이전트가 '테스트를 지우거나 우회해서 통과시키는' 꼼수를 쓰지 못하게 막는 정책.
+
+    이 목록은 보조 수단이다. 주 방어선은 verify.py 의 결과 기반 검증(기준 리포트와 테스트 ID 비교)이다.
+    모든 비교는 소문자 · / 로 정규화한 경로로 한다.
+    """
 
     protected_globs: tuple[str, ...] = (
-        "tests/*", "test/*", "*/tests/*", "*/test/*",
-        "test_*.py", "*/test_*.py", "*_test.py", "*/*_test.py", "conftest.py", "*/conftest.py",
-        "*_test.go", "*.test.ts", "*.spec.ts", "*.test.js", "*.spec.js",
-        ".github/*", "*.lock",
-        # 테스트 실행 방식 자체를 바꿀 수 있는 설정 파일 (skip · -k 필터 · addopts 로 우회 방지).
-        # 트레이드오프: 의존성 버그(pyproject.toml, package.json)는 에이전트가 고칠 수 없다.
-        "pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml", "noxfile.py",
-        "package.json", "jest.config.*", "vitest.config.*",
+        # 테스트 코드
+        *_anywhere("tests/*", "test/*", "__tests__/*", "spec/*", "test_*.py", "*_test.py", "conftest.py",
+                   "*_test.go", "*.test.ts", "*.spec.ts", "*.test.js", "*.spec.js", "*_spec.rb"),
+        # CI · 컨테이너 · 잠금 파일
+        ".github/*", "*.lock", *_anywhere("dockerfile*", "docker-compose*.yml", "docker-compose*.yaml"),
+        # 테스트 실행 방식을 바꿀 수 있는 설정 (skip · -k 필터 · addopts · 커버리지 제외로 우회 방지)
+        *_anywhere("pytest.ini", ".pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml", "noxfile.py",
+                   ".coveragerc", "package.json", "jest.config.*", "vitest.config.*", "makefile"),
+        # 인터프리터 시작 시 자동 실행되는 파일
+        *_anywhere("sitecustomize.py", "usercustomize.py", "*.pth"),
+        # 설치 · 의존성: 샌드박스는 네트워크가 막혀 있어 바꿔도 검증에 반영되지 않는다(= 검증 불가능한 변경)
+        *_anywhere("setup.py", "requirements*.txt"),
     )
     allow_test_edits: bool = False
+    allow_new_files: bool = False
     max_files: int = 10
 
     def check(self, path: str) -> None:
@@ -88,7 +102,22 @@ class PatchPolicy:
         # 대소문자 · 역슬래시 차이로 우회하지 못하게 정규화한 뒤 비교 (Tests/test_a.py, shop\\test_x.py)
         norm = path.replace("\\", "/").lower()
         if not self.allow_test_edits and any(fnmatch.fnmatchcase(norm, g) for g in self.protected_globs):
-            raise PatchError(f"보호된 파일 수정 시도 (테스트/CI 설정): {path}")
+            raise PatchError(f"보호된 파일 수정 시도 (테스트 · CI · 실행 설정): {path}")
+
+
+def _check_real_path(repo: Path, rel: str, policy: PatchPolicy) -> Path:
+    """심볼릭 링크로 보호 파일을 우회하지 못하게, 링크 자체를 거부하고 실제 경로로도 다시 검사한다."""
+    root = repo.resolve()
+    cur = root
+    for part in Path(rel.replace("\\", "/")).parts:
+        cur = cur / part
+        if cur.is_symlink():
+            raise PatchError(f"심볼릭 링크를 통한 수정은 허용되지 않습니다: {rel}")
+    target = (root / rel).resolve()
+    if root not in target.parents:
+        raise PatchError(f"레포 밖 경로: {rel}")
+    policy.check(target.relative_to(root).as_posix())
+    return target
 
 
 def _fuzzy_find(content: str, search: str) -> tuple[int, int] | None:
@@ -121,9 +150,9 @@ def apply_edits(repo: Path, edits: list[Edit], policy: PatchPolicy | None = None
     changes: dict[str, tuple[str, str]] = {}
     for e in edits:
         policy.check(e.path)
-        target = (repo / e.path).resolve()
-        if repo.resolve() not in target.parents:
-            raise PatchError(f"레포 밖 경로: {e.path}")
+        target = _check_real_path(repo, e.path, policy)
+        if not target.exists() and e.path not in changes and not policy.allow_new_files:
+            raise PatchError(f"새 파일 생성은 기본적으로 금지됩니다 (--allow-new-files): {e.path}")
         before = changes[e.path][1] if e.path in changes else (
             target.read_text(encoding="utf-8") if target.exists() else "")
         if e.search.strip() == "":

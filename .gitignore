@@ -13,3 +13,5 @@ autofix_*.json
 autofix_*.jsonl
 autofix_pr_body.md
 *.jsonl.log
+benchmarks/repair/quixbugs/
+eval_out/
