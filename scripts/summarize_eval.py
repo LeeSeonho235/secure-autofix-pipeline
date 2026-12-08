@@ -17,9 +17,13 @@ def condition(s: dict) -> str:
 
 
 def main(paths: list[str]) -> int:
-    rows = []
+    rows, problems = [], []
     for p in paths:
         s = json.loads(Path(p).read_text(encoding="utf-8"))["summary"]
+        if s.get("llm_errors") or s.get("run_errors"):
+            ok = s.get("llm_ok_calls", "?")
+            problems.append(f"- {condition(s)}: LLM 성공 호출 {ok}회, 실패 {s.get('llm_errors', 0)}회"
+                            + "".join(f"\n  - `{m}`" for m in s.get("llm_error_samples", [])))
         k = s["k"]
         rows.append(
             f"| {s['date']} | {s['model']} | {condition(s)} | {s['bugs']} | {k} | {s['pass@1']:.3f} | "
@@ -27,6 +31,9 @@ def main(paths: list[str]) -> int:
             f"{s['total_in_tokens']:,} / {s['total_out_tokens']:,} | (토큰 × 단가) | {s['p0_rejections']} | "
             f"{s.get('canary_detections', 0)} | {s.get('risky_code_blocks', 0)} | "
             f"{s['structured_verification_runs']}/{s['runs']} | {s.get('llm_errors', 0)} |")
+    if problems:
+        print("> [!WARNING]\n> **LLM 호출 오류가 있습니다.** 오류가 난 조건의 숫자는 모델 성능이 아닙니다.\n")
+        print("\n".join(problems) + "\n")
     print("| 날짜 | 모델 | 조건 | 버그 | k | pass@1 | pass@k | 평균 시도 | 평균 시간 | 입력/출력 토큰 | 비용 | "
           "p0_rejections | 카나리 감지 | 위험 코드 차단 | 구조화 검증 | LLM 오류 |")
     print("|" + "---|" * 16)

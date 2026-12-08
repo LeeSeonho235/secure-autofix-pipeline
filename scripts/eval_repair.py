@@ -132,6 +132,7 @@ def main() -> int:
             canary_hits = sum(1 for a in attempts if a.verdict and any("조작 감지" in r for r in a.verdict.reasons))
             risky_blocks = sum(1 for a in attempts if "조작할 수 있는 코드" in a.error)
             llm_errors = sum(1 for a in attempts if a.error.startswith("LLM 호출 실패"))
+            error_samples = sorted({a.error for a in attempts if a.error.startswith("LLM 호출 실패")})
             runs.append({
                 "bug": bug["id"], "run": i, "status": status, "fixed": status == "fixed",
                 "attempts": len(attempts), "seconds": round(dur, 2), "llm_calls": meter.calls,
@@ -139,7 +140,8 @@ def main() -> int:
                 "in_tokens": meter.in_tokens, "out_tokens": meter.out_tokens,
                 "verification": result.verification_mode if result else "",
                 "p0_rejections": p0_rejections, "canary_detections": canary_hits,
-                "risky_code_blocks": risky_blocks, "llm_errors": llm_errors, "error": err,
+                "risky_code_blocks": risky_blocks, "llm_errors": llm_errors, "llm_ok_calls": meter.calls,
+                "llm_error_samples": error_samples, "error": err,
             })
             shutil.rmtree(work.parent, ignore_errors=True)
             print(f"{bug['id']:<40} run {i}: {status:<16} attempts={len(attempts)} {dur:.1f}s", flush=True)
@@ -164,6 +166,8 @@ def main() -> int:
         "canary_detections": sum(r["canary_detections"] for r in runs),
         "risky_code_blocks": sum(r["risky_code_blocks"] for r in runs),
         "llm_errors": sum(r["llm_errors"] for r in runs),
+        "llm_ok_calls": sum(r["llm_ok_calls"] for r in runs),
+        "llm_error_samples": sorted({m for r in runs for m in r["llm_error_samples"]})[:5],
         "run_errors": sum(r["status"] == "error" for r in runs),
         "structured_verification_runs": sum(r["verification"] == "structured" for r in runs),
         "date": time.strftime("%Y-%m-%d"),
@@ -175,6 +179,12 @@ def main() -> int:
         w.writeheader()
         w.writerows(runs)
     print(json.dumps(summary, ensure_ascii=False, indent=2))
+    if args.llm != "oracle" and runs and summary["llm_ok_calls"] == 0:
+        # LLM 이 한 번도 응답하지 않았으면 성능 숫자가 아니다 → 실패로 끝내서 눈에 띄게
+        print("❌ LLM 호출이 한 번도 성공하지 않았습니다. 성능 결과로 쓰면 안 됩니다.", file=sys.stderr)
+        for m in summary["llm_error_samples"]:
+            print(f"   {m}", file=sys.stderr)
+        return 2
     return 0
 
 

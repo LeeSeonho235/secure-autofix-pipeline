@@ -57,6 +57,18 @@ jobs:
           LLM_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
           if [ -z "$LLM_API_KEY" ]; then echo "::error::OPENROUTER_API_KEY 시크릿을 먼저 등록하세요"; exit 1; fi
+          # 연결 확인: 짧은 요청 한 번. 실패하면 상태 코드와 OpenRouter 의 오류 메시지를 보여주고 바로 끝낸다
+          python - <<'PY'
+          import sys, httpx
+          from secure_autofix.agent.repair_loop import describe_llm_error
+          from secure_autofix.llm import OpenAICompatibleClient
+          try:
+              OpenAICompatibleClient(timeout=60).complete([{"role": "user", "content": "Reply with OK."}], max_tokens=5)
+              print("LLM 연결 확인: 성공")
+          except Exception as e:
+              print(f"::error::LLM 연결 실패: {describe_llm_error(e)}")
+              sys.exit(1)
+          PY
           # COND_FLAGS 는 고정된 matrix 값이라 일부러 따옴표 없이 펼친다
           # shellcheck disable=SC2086
           python scripts/eval_repair.py --manifest benchmarks/repair/quixbugs/manifest.json \
