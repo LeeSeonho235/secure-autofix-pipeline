@@ -46,6 +46,7 @@ class OpenAICompatibleClient:
         payload = {"model": kwargs.pop("model", self.model), "messages": messages,
                    "temperature": kwargs.pop("temperature", 0.1), **kwargs}
         data = self.raw_chat(payload)
+        self.last_usage = data.get("usage") or {}   # 평가 스크립트의 토큰 집계용
         return data["choices"][0]["message"]["content"]
 
     def stream(self, messages: Messages, **kwargs) -> Iterator[str]:
