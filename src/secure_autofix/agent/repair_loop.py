@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import logging
+import secrets
 import shutil
 import uuid
 from dataclasses import dataclass, field
@@ -23,12 +24,13 @@ from .patcher import (
     PatchError,
     PatchPolicy,
     apply_edits,
+    find_risky,
     parse_response,
     scratch_copy,
     unified_diff,
 )
 from .prompts import SYSTEM_PROMPT, build_user_prompt
-from .verify import TestReport, Verdict, instrument_command, parse_junit, verify
+from .verify import TestReport, Verdict, instrument_command, parse_junit, split_canary, verify
 
 log = logging.getLogger("secure_autofix.agent")
 
@@ -41,6 +43,7 @@ class Attempt:
     error: str = ""
     sandbox: SandboxResult | None = None
     verdict: Verdict | None = None
+    warnings: list[str] = field(default_factory=list)   # 경고 모드에서 통과시킨 위험 코드
     masked_entities: dict[str, int] = field(default_factory=dict)
 
     @property
@@ -96,12 +99,21 @@ class RepairAgent:
 
         # --failure-log 를 받았더라도 비교 기준이 필요하므로 기준 테스트는 항상 한 번 실행한다
         log.info("기준 테스트 실행 중...")
-        baseline = self.sandbox.run(repo, command)
-        base_report = parse_junit(baseline.reports.get("junit.xml"))
+        base_canary = secrets.token_hex(6)
+        baseline = self.sandbox.run(repo, command, canary=base_canary)
+        base_report, base_canary_status = split_canary(parse_junit(baseline.reports.get("junit.xml")),
+                                                       base_canary)
+        if base_report is not None and base_canary_status != "failed":
+            # 카나리가 기준에서도 실패하지 않으면(-x 로 중단, -k 필터 등) 비교를 믿을 수 없다
+            log.warning("기준 실행에서 검증용 테스트가 동작하지 않아 구조화 검증을 쓰지 않습니다")
+            base_report = None
+        base_output = scrub(baseline.output, base_canary)
         base_failing = base_report is not None and (base_report.failed + base_report.errors) > 0
-        if baseline.passed and not base_failing:
-            return RepairResult("already_passing", session, baseline.output, baseline_report=base_report)
-        failure_log = failure_log or baseline.output
+        if base_report is not None and not base_failing:
+            return RepairResult("already_passing", session, base_output, baseline_report=base_report)
+        if base_report is None and baseline.exit_code == 0:
+            return RepairResult("already_passing", session, base_output)
+        failure_log = failure_log or base_output
 
         result = RepairResult("failed", session, failure_log, baseline_report=base_report,
                               verification_mode="structured" if base_report else "exit_code_only")
@@ -137,6 +149,7 @@ class RepairAgent:
             try:
                 changes = apply_edits(candidate, parsed.edits, self.policy)
                 attempt.diff = unified_diff(changes)
+                attempt.warnings = find_risky(changes)
             except PatchError as e:
                 attempt.error = f"패치 적용 실패: {e}"
                 history.append({"attempt": n, "diff": "", "error": attempt.error})
@@ -144,10 +157,12 @@ class RepairAgent:
                 continue
 
             log.info("시도 %d: 샌드박스에서 테스트 실행", n)
-            attempt.sandbox = self.sandbox.run(candidate, command)
+            canary = secrets.token_hex(6) if base_report is not None else None
+            attempt.sandbox = self.sandbox.run(candidate, command, canary=canary)
+            attempt.sandbox.output = scrub(attempt.sandbox.output, canary)
             shutil.rmtree(candidate.parent, ignore_errors=True)
             attempt.verdict = verify(base_report, attempt.sandbox.reports.get("junit.xml"),
-                                     attempt.sandbox.exit_code)
+                                     attempt.sandbox.exit_code, canary)
 
             if attempt.passed:
                 result.status = "fixed"
@@ -161,6 +176,14 @@ class RepairAgent:
             log.info("시도 %d: 검증 실패 (%s) → 재시도", n, "; ".join(attempt.verdict.reasons)[:200])
 
         return result
+
+
+def scrub(output: str, canary: str | None) -> str:
+    """테스트 출력에서 카나리 흔적을 지운다. LLM 프롬프트 · PR 본문 · 로그로 새어 나가지 않게."""
+    if not canary:
+        return output
+    lines = [ln for ln in output.splitlines() if canary not in ln]
+    return "\n".join(lines) + ("\n" if output.endswith("\n") else "")
 
 
 def apply_result(repo: Path, result: RepairResult) -> None:
