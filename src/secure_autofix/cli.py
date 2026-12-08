@@ -101,11 +101,15 @@ def cmd_repair(args) -> int:
             "diff": red(result.diff),
         }, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    ci_url = None
+    if os.getenv("GITHUB_RUN_ID"):
+        ci_url = f"{os.getenv('GITHUB_SERVER_URL', 'https://github.com')}/{os.getenv('GITHUB_REPOSITORY')}/actions/runs/{os.getenv('GITHUB_RUN_ID')}"
+    if result.fixed and args.pr_bundle:
+        from .pr import build_bundle
+        build_bundle(result, args.test_cmd, _masker(args), ci_url).save(args.pr_bundle)
+        print(f"\nPR 번들 저장: {args.pr_bundle}  (PR 은 'secure-autofix create-pr --bundle' 단계에서 생성)")
     if result.fixed and (args.create_pr or args.dry_run_pr):
         from .pr import GitHubPRCreator
-        ci_url = None
-        if os.getenv("GITHUB_RUN_ID"):
-            ci_url = f"{os.getenv('GITHUB_SERVER_URL', 'https://github.com')}/{os.getenv('GITHUB_REPOSITORY')}/actions/runs/{os.getenv('GITHUB_RUN_ID')}"
         pr = GitHubPRCreator(repo, base_branch=args.base_branch, masker=_masker(args)).create(
             result, args.test_cmd, dry_run=args.dry_run_pr, ci_run_url=ci_url)
         if args.dry_run_pr:
@@ -115,6 +119,17 @@ def cmd_repair(args) -> int:
         else:
             print(f"\nPR 생성: {pr.url}")
     return 0 if result.status in ("fixed", "already_passing") else 1
+
+
+def cmd_create_pr(args) -> int:
+    from .pr import GitHubPRCreator, PRBundle
+    bundle_dir = Path(args.bundle)
+    if not (bundle_dir / "bundle.json").is_file():
+        print("PR 번들이 없습니다 (복구 실패 또는 이미 통과). PR 을 만들지 않습니다.")
+        return 0
+    pr = GitHubPRCreator(Path(args.repo).resolve(), base_branch=args.base_branch).open(PRBundle.load(bundle_dir))
+    print(f"PR 생성: {pr.url}")
+    return 0
 
 
 def cmd_scan(args) -> int:
@@ -154,6 +169,12 @@ def main(argv: list[str] | None = None) -> int:
     masking_opts(p)
     p.set_defaults(func=cmd_mask)
 
+    p = sub.add_parser("create-pr", help="저장된 PR 번들로 브랜치 · 커밋 · PR 생성 (GITHUB_TOKEN 필요)")
+    p.add_argument("--bundle", required=True)
+    p.add_argument("--repo", default=".")
+    p.add_argument("--base-branch", default=None)
+    p.set_defaults(func=cmd_create_pr)
+
     p = sub.add_parser("scan", help="레포의 시크릿 · 개인정보 검사 (커밋 전 훅 · CI)")
     p.add_argument("--repo", default=".")
     p.add_argument("--staged", action="store_true", help="스테이징된 파일만")
@@ -179,6 +200,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--create-pr", action="store_true")
     p.add_argument("--dry-run-pr", action="store_true", help="PR 을 만들지 않고 본문만 파일로 저장")
     p.add_argument("--pr-body-out", default=None)
+    p.add_argument("--pr-bundle", default=None,
+                   help="PR 을 직접 만들지 않고 번들 폴더로 저장 (토큰 없는 단계에서 사용)")
     p.add_argument("--base-branch", default=None)
     p.add_argument("--output", default=None, help="결과 JSON 저장 경로")
     masking_opts(p)

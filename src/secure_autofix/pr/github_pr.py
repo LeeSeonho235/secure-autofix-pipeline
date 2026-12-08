@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import json
 import os
 import subprocess
 from dataclasses import dataclass
@@ -10,7 +12,8 @@ from pathlib import Path
 
 import httpx
 
-from ..agent.repair_loop import RepairResult, apply_result
+from ..agent.patcher import PatchPolicy, _check_real_path
+from ..agent.repair_loop import RepairResult
 from ..masking import Masker, TokenVault
 
 PR_LABEL = "autofix"
@@ -108,11 +111,62 @@ class PRInfo:
     body: str
 
 
-def _git(repo: Path, *args: str) -> str:
-    p = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True)
+@dataclass
+class PRBundle:
+    """PR 로 올릴 내용 묶음. 복구 단계(LLM · 샌드박스, GitHub 토큰 없음)가 만들고,
+    PR 단계(GitHub 토큰 있음, LLM 키 없음)가 읽어서 올린다."""
+
+    title: str
+    body: str
+    branch: str
+    session: str
+    changes: dict[str, str]          # 경로 → 수정 후 내용
+
+    def save(self, directory: str | Path) -> None:
+        d = Path(directory)
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "bundle.json").write_text(json.dumps(
+            {"title": self.title, "branch": self.branch, "session": self.session, "changes": self.changes},
+            ensure_ascii=False, indent=2), encoding="utf-8")
+        (d / "body.md").write_text(self.body, encoding="utf-8")
+
+    @classmethod
+    def load(cls, directory: str | Path) -> PRBundle:
+        d = Path(directory)
+        meta = json.loads((d / "bundle.json").read_text(encoding="utf-8"))
+        return cls(meta["title"], (d / "body.md").read_text(encoding="utf-8"), meta["branch"],
+                   meta["session"], meta["changes"])
+
+
+def build_bundle(result: RepairResult, test_command: str, masker: Masker | None = None,
+                 ci_run_url: str | None = None) -> PRBundle:
+    if not result.fixed:
+        raise ValueError("검증을 통과한 패치만 PR 로 올릴 수 있습니다")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    branch = f"autofix/{stamp}-{result.session_id[:6]}"
+    body = render_pr_body(result, test_command, masker, ci_run_url)
+    first_line = (result.final.analysis.splitlines() or ["CI 실패 자동 수정"])[0] if result.final else ""
+    title = f"[autofix] {_redact(first_line, masker)[:70] or 'CI 실패 자동 수정'}"
+    return PRBundle(title, body, branch, result.session_id,
+                    {path: after for path, (_, after) in result.changes.items()})
+
+
+def _git(repo: Path, *args: str, env: dict | None = None) -> str:
+    p = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True,
+                       env={**os.environ, **env} if env else None)
     if p.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} 실패: {p.stderr.strip()}")
     return p.stdout.strip()
+
+
+def _push_auth_env(token: str) -> dict:
+    """토큰을 명령줄 인자나 .git/config 에 남기지 않고, 이 push 한 번에만 환경 변수로 넘긴다.
+    (actions/checkout 은 persist-credentials: false 로 두어 토큰이 디스크에 남지 않게 한다)"""
+    if not token:
+        return {}
+    basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+    return {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
+            "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {basic}"}
 
 
 class GitHubPRCreator:
@@ -128,31 +182,35 @@ class GitHubPRCreator:
 
     def create(self, result: RepairResult, test_command: str, dry_run: bool = False,
                ci_run_url: str | None = None) -> PRInfo:
-        if not result.fixed:
-            raise ValueError("검증을 통과한 패치만 PR 로 올릴 수 있습니다")
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-        branch = f"autofix/{stamp}-{result.session_id[:6]}"
-        body = render_pr_body(result, test_command, self.masker, ci_run_url)
-        first_line = (result.final.analysis.splitlines() or ["CI 실패 자동 수정"])[0] if result.final else ""
-        title = f"[autofix] {_redact(first_line, self.masker)[:70] or 'CI 실패 자동 수정'}"
-
+        bundle = build_bundle(result, test_command, self.masker, ci_run_url)
         if dry_run:
-            return PRInfo(branch, None, None, body)
+            return PRInfo(bundle.branch, None, None, bundle.body)
+        return self.open(bundle)
 
-        _git(self.repo, "checkout", "-b", branch)
-        apply_result(self.repo, result)
-        _git(self.repo, "add", "--", *result.changes.keys())
+    def open(self, bundle: PRBundle) -> PRInfo:
+        # 번들은 다른 단계에서 넘어온 파일이므로 경로 정책을 다시 확인한다 (방어 심층화)
+        policy = PatchPolicy()
+        for path in bundle.changes:
+            policy.check(path)
+            _check_real_path(self.repo, path, PatchPolicy(allow_new_files=True))
+
+        _git(self.repo, "checkout", "-b", bundle.branch)
+        for path, after in bundle.changes.items():
+            t = self.repo / path
+            t.parent.mkdir(parents=True, exist_ok=True)
+            t.write_text(after, encoding="utf-8")
+        _git(self.repo, "add", "--", *bundle.changes.keys())
         _git(self.repo, "-c", "user.name=secure-autofix[bot]",
              "-c", "user.email=secure-autofix@users.noreply.github.com",
-             "commit", "-m", f"{title}\n\nsession: {result.session_id}")
-        _git(self.repo, "push", "origin", branch)
+             "commit", "-m", f"{bundle.title}\n\nsession: {bundle.session}")
+        _git(self.repo, "push", "origin", bundle.branch, env=_push_auth_env(self.token))
 
         headers = {"Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json"}
         r = httpx.post(f"{self.api}/repos/{self.github_repo}/pulls", headers=headers, timeout=30,
-                       json={"title": title, "head": branch, "base": self.base, "body": body,
-                             "draft": False})
+                       json={"title": bundle.title, "head": bundle.branch, "base": self.base,
+                             "body": bundle.body, "draft": False})
         r.raise_for_status()
         pr = r.json()
         httpx.post(f"{self.api}/repos/{self.github_repo}/issues/{pr['number']}/labels",
                    headers=headers, json={"labels": [PR_LABEL]}, timeout=30)
-        return PRInfo(branch, pr.get("html_url"), pr.get("number"), body)
+        return PRInfo(bundle.branch, pr.get("html_url"), pr.get("number"), bundle.body)

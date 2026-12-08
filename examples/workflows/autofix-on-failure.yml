@@ -2,14 +2,26 @@
 #
 # "CI" 워크플로가 실패하면 → 복구 에이전트 실행 → 검증된 패치로 PR 생성 (머지는 사람이 함)
 #
-# 필요한 Secrets:
-#   LLM_API_KEY   : 외부 LLM API 키 (또는 사내 보안 프록시를 쓰면 LLM_BASE_URL 만)
-# 필요한 Variables (선택):
-#   LLM_BASE_URL  : 예) https://llm-proxy.internal.example.com/v1
-#   LLM_MODEL     : 예) gpt-4o-mini
+# Secrets
+#   LLM_API_KEY            : 외부 LLM API 키 (사내 보안 프록시를 쓰면 프록시 키)
+# Variables (Settings → Secrets and variables → Actions → Variables)
+#   AUTOFIX_REF            : (필수) 설치할 secure-autofix 의 태그 또는 커밋 SHA. 예) v0.3.0 또는 40자리 SHA
+#                            브랜치 이름(main 등)을 쓰지 마세요. 쓰기 토큰 · LLM 키를 가진 잡에서 실행되는 코드입니다.
+#   AUTOFIX_SOURCE         : 설치할 원본 레포 (기본 LeeSeonho235/secure-autofix-pipeline)
+#   AUTOFIX_TEST_CMD       : 테스트 명령 (기본 python -m pytest -p no:cacheprovider)
+#                            pytest 가 아니면 JUnit XML 을 $AUTOFIX_REPORT_DIR 에 쓰도록 구성해야 구조화 검증이 됩니다
+#   AUTOFIX_SANDBOX_IMAGE  : 미리 만든 샌드박스 이미지 (지정하면 pull, 없으면 Python 기본 이미지를 빌드)
+#   LLM_BASE_URL, LLM_MODEL: LLM 주소 · 모델
+#
+# 보안 설계
+#   - 서드파티 액션은 커밋 SHA 로 고정 (태그는 나중에 다른 코드로 바뀔 수 있음)
+#   - 포크에서 온 실행은 제외, 외부 입력은 env 로만 전달 (쉘 인젝션 방지)
+#   - checkout 은 persist-credentials: false → 토큰이 .git/config 에 남지 않음
+#   - "Repair" 단계(LLM 호출 · 패치 실행)에는 GITHUB_TOKEN 을 주지 않고,
+#     "Create PR" 단계(LLM 키 없음)에서만 토큰으로 push · PR 생성
 #
 # 주의: GITHUB_TOKEN 으로 만든 PR 은 다른 워크플로를 트리거하지 않습니다.
-#       PR 에서도 CI 가 돌게 하려면 GitHub App 토큰이나 PAT 를 쓰세요.
+#       PR 에서도 CI 가 돌게 하려면 GitHub App 토큰을 쓰세요.
 name: Autofix
 
 on:
@@ -23,30 +35,46 @@ permissions:
 
 jobs:
   autofix:
-    # - 실패한 경우에만
-    # - 포크에서 온 실행은 제외 (포크 코드가 쓰기 권한 토큰 · LLM 키를 가진 채 돌지 않게)
-    # - autofix 브랜치 자체의 실패에는 다시 반응하지 않음 (무한 루프 방지)
     if: >
       github.event.workflow_run.conclusion == 'failure' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       !startsWith(github.event.workflow_run.head_branch, 'autofix/')
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      AUTOFIX_REF: ${{ vars.AUTOFIX_REF }}
+      AUTOFIX_SOURCE: ${{ vars.AUTOFIX_SOURCE || 'LeeSeonho235/secure-autofix-pipeline' }}
+      AUTOFIX_TEST_CMD: ${{ vars.AUTOFIX_TEST_CMD || 'python -m pytest -p no:cacheprovider' }}
+      AUTOFIX_SANDBOX_IMAGE: ${{ vars.AUTOFIX_SANDBOX_IMAGE }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.12"
 
-      - name: Install secure-autofix
-        run: pip install "git+https://github.com/${{ github.repository_owner }}/secure-autofix-pipeline.git"
-
-      - name: Build sandbox image (프로젝트 의존성 포함)
+      - name: Install secure-autofix (고정된 버전)
         run: |
+          if [ -z "$AUTOFIX_REF" ]; then
+            echo "::error::AUTOFIX_REF 변수(태그 또는 커밋 SHA)를 설정하세요"; exit 1
+          fi
+          case "$AUTOFIX_REF" in main|master|develop|HEAD)
+            echo "::error::AUTOFIX_REF 에 브랜치 이름을 쓰지 마세요 (태그 또는 커밋 SHA)"; exit 1;;
+          esac
+          pip install "git+https://github.com/${AUTOFIX_SOURCE}.git@${AUTOFIX_REF}"
+
+      - name: Prepare sandbox image
+        run: |
+          if [ -n "$AUTOFIX_SANDBOX_IMAGE" ]; then
+            docker pull "$AUTOFIX_SANDBOX_IMAGE"
+            docker tag "$AUTOFIX_SANDBOX_IMAGE" autofix-sandbox:local
+            exit 0
+          fi
           # 빌드 컨텍스트는 requirements 파일만 담은 임시 폴더 (레포 전체를 이미지에 넣지 않음)
           mkdir -p /tmp/sbx-ctx && touch /tmp/sbx-ctx/requirements.txt
           cp requirements*.txt /tmp/sbx-ctx/ 2>/dev/null || true
@@ -58,30 +86,33 @@ jobs:
           USER 1000
           WORKDIR /workspace
           DOCKERFILE
-          docker build -t secure-autofix-sandbox:py312 /tmp/sbx-ctx
+          docker build -t autofix-sandbox:local /tmp/sbx-ctx
 
-      - name: Repair
+      - name: Repair (GitHub 토큰 없음)
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
-          # 외부 입력(브랜치 이름 등)은 ${{ }} 로 쉘에 직접 넣지 않고 환경 변수로 넘긴다 (쉘 인젝션 방지)
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
-          git checkout -B "$HEAD_BRANCH"
           secure-autofix repair \
             --repo . \
-            --test-cmd "python -m pytest -p no:cacheprovider" \
+            --test-cmd "$AUTOFIX_TEST_CMD" \
             --llm openai \
-            --sandbox docker \
+            --sandbox docker --image autofix-sandbox:local \
             --max-attempts 3 \
-            --base-branch "$HEAD_BRANCH" \
             --audit-log autofix_audit.jsonl \
             --output autofix_result.json \
-            --create-pr
+            --pr-bundle /tmp/autofix-pr
 
-      - uses: actions/upload-artifact@v4
+      - name: Create PR (LLM 키 없음)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git checkout -B "$HEAD_BRANCH"
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          secure-autofix create-pr --bundle /tmp/autofix-pr --repo . --base-branch "$HEAD_BRANCH"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         if: always()
         with:
           name: autofix-report
