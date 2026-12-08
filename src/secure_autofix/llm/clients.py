@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Protocol
 
@@ -48,6 +48,24 @@ class OpenAICompatibleClient:
         data = self.raw_chat(payload)
         return data["choices"][0]["message"]["content"]
 
+    def stream(self, messages: Messages, **kwargs) -> Iterator[str]:
+        """SSE 스트리밍. 텍스트 조각(delta.content)만 순서대로 내보낸다."""
+        payload = {"model": kwargs.pop("model", self.model), "messages": messages,
+                   "temperature": kwargs.pop("temperature", 0.1), **kwargs, "stream": True}
+        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+        with self._http.stream("POST", f"{self.base_url}/chat/completions", json=payload,
+                               headers=headers) as r:
+            r.raise_for_status()
+            for line in r.iter_lines():
+                if not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                for choice in json.loads(data).get("choices", []):
+                    if piece := (choice.get("delta") or {}).get("content"):
+                        yield piece
+
 
 class AnthropicClient:
     """Anthropic Messages API."""
@@ -84,9 +102,10 @@ class ScriptedLLM:
     - 받은 프롬프트를 전부 기록 → "외부로 나간 데이터에 원본 PII 가 없는지" 검증할 수 있다.
     """
 
-    def __init__(self, responses: list[str] | Callable[[Messages], str]):
+    def __init__(self, responses: list[str] | Callable[[Messages], str], stream_chunk: int = 7):
         self._responses = responses
         self.calls: list[Messages] = []
+        self.stream_chunk = stream_chunk  # stream() 이 응답을 몇 글자씩 자를지 (토큰 경계 테스트용)
 
     @classmethod
     def from_file(cls, path: str | Path) -> ScriptedLLM:
@@ -98,6 +117,11 @@ class ScriptedLLM:
             return self._responses(messages)
         idx = min(len(self.calls) - 1, len(self._responses) - 1)
         return self._responses[idx]
+
+    def stream(self, messages: Messages, **kwargs) -> Iterator[str]:
+        text = self.complete(messages, **kwargs)
+        for i in range(0, len(text), self.stream_chunk):
+            yield text[i:i + self.stream_chunk]
 
     def all_outbound_text(self) -> str:
         return "\n".join(m["content"] for call in self.calls for m in call)
