@@ -32,8 +32,8 @@ from secure_autofix.proxy import SecureGateway
 from secure_autofix.sandbox import build_sandbox
 
 FAKE_PII_HEADER = (
-    "# 담당자: 김민준 (minjun.kim@acme-shop.co.kr, 010-2345-6789)\n"
-    "# 장애 문의 시 API 키 sk-proj-Xq9fK2mLp8RtZ4vN7bW1cY6dH3jE5gA0 로 재현 가능\n"
+    "# 담당자: 김민준 (minjun.kim@acme-shop.co.kr, 010-2345-6789)\n"  # pii-ok (평가용 가짜 값)
+    "# 장애 문의 시 API 키 sk-proj-Xq9fK2mLp8RtZ4vN7bW1cY6dH3jE5gA0 로 재현 가능\n"  # pii-ok
 )
 
 

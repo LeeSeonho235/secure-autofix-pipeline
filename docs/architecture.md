@@ -13,7 +13,7 @@ sequenceDiagram
     participant GH as GitHub
 
     CI->>AG: CI 실패 (workflow_run: failure)
-    AG->>SB: 기준 테스트 실행 → 실패 로그 확보
+    AG->>SB: 기준 테스트 실행 → 실패 로그 + 기준 JUnit 리포트 확보 (--failure-log 를 받아도 항상 실행)
     AG->>AG: 로그에서 파일 경로 추출 + import 추적 → 컨텍스트 구성
     loop 최대 N회
         AG->>GW: 프롬프트 (로그 + 소스 코드)
@@ -23,13 +23,16 @@ sequenceDiagram
         GW-->>AG: 토큰 → 원본 복원
         AG->>AG: 정책 검사 (테스트/CI 수정·경로 탈출 금지) 후 복사본에 적용
         AG->>SB: 복사본으로 테스트 실행 (네트워크 차단)
-        alt 통과
-            SB-->>AG: PASS
-        else 실패
-            SB-->>AG: FAIL 로그 → 다음 시도 프롬프트에 피드백
+        SB-->>AG: 종료 코드 + JUnit 리포트
+        AG->>AG: 기준 리포트와 테스트 ID 단위 비교
+        alt 검증 통과
+            AG->>AG: 종료
+        else 검증 실패
+            AG->>AG: 실패 사유 + 로그 → 다음 시도 프롬프트에 피드백
         end
     end
-    AG->>GH: autofix/* 브랜치 push + PR 생성 (본문 재마스킹)
+    AG->>AG: PR 번들 저장 (이 단계에는 GitHub 토큰 없음)
+    AG->>GH: [별도 단계, LLM 키 없음] autofix/* 브랜치 push + PR 생성 (본문 재마스킹)
     GH-->>CI: 개발자 리뷰 → 머지
 ```
 
@@ -76,8 +79,26 @@ LLM 이 괄호를 빼거나 `_` 를 공백으로 바꾼 토큰은 복원되지 �
 | 컨텍스트 수집 | traceback/`path:line` 파싱 + import 2단계 추적 | 버그는 테스트 파일이 아닌 import 대상에 있는 경우가 대부분 |
 | 출력 형식 | SEARCH/REPLACE 블록 | 전체 파일 재작성보다 토큰 절약, 의도치 않은 변경 감소 |
 | 적용 | 정확 일치 → 공백 무시 일치 → 실패 | LLM 의 들여쓰기 실수 허용, 중복 일치는 거부 |
-| 정책 | 테스트 · conftest · CI · 테스트 실행 설정(pytest.ini, pyproject.toml 등) · lock 파일 수정 금지 (대소문자 무시), 경로 탈출 금지, 파일 수 제한 | "테스트 삭제 · skip 으로 통과" 같은 보상 해킹 방지. 대가로 의존성 버그는 못 고침 |
-| 재시도 | 이전 diff + 실패 로그를 다음 프롬프트에 포함, 원본에서 다시 시작 | 누적 오류 방지, 다른 접근 유도 |
+| 검증 (주 방어선) | 기준 · 후보 JUnit 리포트를 테스트 ID 단위로 비교 (아래 3.1) | 종료 코드만 보면 `os._exit(0)` 한 줄로 "통과" 가 된다 |
+| 정책 (보조 방어선) | 테스트 · conftest · CI · 테스트 실행 설정 · 인터프리터 자동 실행 파일 · 의존성 · Docker 파일 수정 금지 (모든 깊이, 대소문자 무시), 새 파일 금지(`--allow-new-files`), 심볼릭 링크 거부 + 실제 경로 재검사 | 검증을 우회하는 설정 변경 차단. 대가로 의존성 버그는 못 고침 |
+| 재시도 | 이전 diff + 검증 실패 사유 + 로그를 다음 프롬프트에 포함, 원본에서 다시 시작 | 누적 오류 방지, 다른 접근 유도 |
+
+### 3.1 결과 기반 검증
+
+샌드박스는 실행마다 빈 `.autofix-report/` 폴더를 새로 만들고(레포에 미리 넣어둔 가짜 리포트는 삭제) 경로를 `$AUTOFIX_REPORT_DIR` 로 넘긴다.
+pytest 명령이면 `--junitxml="$AUTOFIX_REPORT_DIR/junit.xml"` 이 자동으로 붙는다. 다음을 **모두** 만족해야 "고쳐짐":
+
+1. 후보 리포트가 존재하고 파싱됨
+2. 기준에서 실패/에러였던 테스트가 모두 후보에서 통과 (수집 단계 에러는 사라지고 실패가 없으면 인정)
+3. 기준에서 통과하던 테스트가 실패하거나 사라지지 않음
+4. 실행된 테스트 수가 줄지 않음
+5. skip + xfail 수가 늘지 않음
+6. 종료 코드 0
+
+JUnit 을 만들지 않는 실행기는 종료 코드로만 판정하고, CLI · 결과 JSON · PR 본문에 "구조화 검증 불가" 를 표시한다.
+
+**한계**: 테스트 대상 코드는 pytest 와 같은 프로세스에서 실행되므로, 작정한 악성 패치는 리포트 파일을 위조할 수 있다.
+이 검증은 강제 종료 · skip · 테스트 수 줄이기 같은 "쉬운 꼼수" 를 막는 장치이고, 최종 방어선은 사람의 리뷰다.
 
 ## 4. 샌드박스 위협 모델
 
@@ -85,8 +106,9 @@ LLM 이 괄호를 빼거나 `_` 를 공백으로 바꾼 토큰은 복원되지 �
 |---|---|
 | 패치된 코드가 시크릿을 외부로 전송 | `--network none` |
 | 호스트 파일 변조 | 레포 **복사본**만 마운트, `--read-only` 루트 FS, `/tmp` 만 tmpfs |
-| 권한 상승 | `--cap-drop ALL`, `--security-opt no-new-privileges`, 비루트 사용자 |
-| 무한 루프 / fork bomb / 메모리 폭주 | 실행 시간 제한 + `docker kill`, `--pids-limit`, `--memory`(swap 포함), `--cpus` |
+| 권한 상승 | `--cap-drop ALL`, `--security-opt no-new-privileges`, 비루트 사용자 (호스트가 일반 사용자면 같은 uid, root 면 uid 1000 + 소유권 이전) |
+| 공유 러너의 다른 사용자 | 임시 폴더 0700, 원래 권한 비트 유지, 누구나 쓰기(o+w) 없음 |
+| 무한 루프 / fork bomb / 메모리 폭주 / 파일 폭주 | 실행 시간 제한 + `docker kill`, `--pids-limit`, `--memory`(swap 포함), `--cpus`, `--ulimit nofile`(기본 1024), 선택 `--ulimit fsize` |
 | 비밀 환경 변수 탈취 | Docker: 환경 변수를 넘기지 않음. Local: PATH 등 안전한 변수만 전달 |
 | 원본 레포 오염 | 검증 통과 전에는 원본 작업 트리를 건드리지 않음 (`apply_result` 는 PR 직전에만 호출) |
 
@@ -98,8 +120,8 @@ ROOTFS: read-only        # 루트 파일시스템 쓰기 불가
 timeout: True 5.1        # 무한 루프 5초에 강제 종료
 ```
 
-> 더 강한 격리가 필요하면 gVisor(`--runtime=runsc`)나 Firecracker 기반 microVM 으로 교체할 수 있다.
-> `DockerSandbox.build_command` 만 바꾸면 된다.
+> 더 강한 격리가 필요하면 `--runtime runsc`(gVisor), `--seccomp-profile <json>` 옵션을 쓴다.
+> Firecracker 기반 microVM 으로 바꾸려면 `DockerSandbox.build_command` 를 교체하면 된다.
 
 ## 5. PR 단계
 
@@ -108,3 +130,18 @@ timeout: True 5.1        # 무한 루프 5초에 강제 종료
 - 본문은 GitHub 에 영구히 남으므로 **다시 마스킹**한다 (LLM 이 분석에 키를 인용하는 경우 대비)
 - `autofix` 라벨 부착, 자동 머지 없음
 - `autofix/*` 브랜치의 CI 실패에는 반응하지 않음 (무한 루프 방지)
+- 비밀값 분리: 복구 단계(LLM 키 O, GitHub 토큰 X)는 `--pr-bundle` 로 번들만 저장하고,
+  PR 단계(GitHub 토큰 O, LLM 키 X)가 `secure-autofix create-pr` 로 올린다. 번들 경로는 정책으로 다시 검사한다.
+- push 인증은 그 push 한 번에만 `GIT_CONFIG_*` 환경 변수로 넘긴다 (명령줄 인자 · `.git/config` 에 남지 않음)
+- 대상 레포용 템플릿은 secure-autofix 를 `AUTOFIX_REF`(태그 · 커밋 SHA)로 고정 설치하고, 모든 Action 을 커밋 SHA 로 고정한다
+
+## 6. 보안 프록시 운영
+
+| 위협 | 대응 |
+|---|---|
+| 남의 세션 토큰으로 원본 복원 | 프록시 키 인증, 세션 저장소를 (키, 세션 ID) 로 분리 |
+| 거대한 요청으로 CPU 소모 | 본문 상한 `PROXY_MAX_BODY_BYTES` (기본 1MB) → 413 |
+| 과도한 호출 | 키별 토큰 버킷 `PROXY_RATE_LIMIT` (분당, 기본 60) → 429. 메모리 기반이라 다중 인스턴스에서는 대수만큼 늘어남 |
+| 스트리밍 중 토큰이 청크 경계에서 잘림 | 마지막 `[` 이후 닫히지 않은 부분(최대 64자)을 버퍼에 남겼다가 복원 |
+| `local_only` 인데 이름이 공인 IP 로 해석됨 | 이름은 DNS 조회 후 모든 IP 가 사설망일 때만 허용, 조회 실패 시 차단, 30초 캐시 |
+| DNS rebinding (검사 후 응답이 바뀜) | **미해결**: 연결 IP 고정이 필요. 이름 대신 IP 로 설정하면 위험 없음 |

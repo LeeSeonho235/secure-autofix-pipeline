@@ -161,7 +161,7 @@ _KV_SECRET = re.compile(
 _NON_SECRET_VALUE = re.compile(
     r"""(?ix)^(
         os\.environ.* | os\.getenv.* | getenv.* | process\.env.* | env\(.* |
-        \$\{.* | \$[A-Z_]+ | <[^>]+> | \[[A-Z_]+_\d+_[0-9a-f]{6}\] |
+        \$\{.* | \$[A-Z_]+ | \{.* | <[^>]+> | \[[A-Z_]+_\d+_[0-9a-f]{6}\] |
         none | null | true | false | changeme | example | xxx+ | \*+ |
         self\..* | settings\..* | config\..*
     )$"""

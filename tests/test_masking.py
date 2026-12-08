@@ -227,3 +227,7 @@ def test_nfkc_offsets_map_back_to_original():
 def test_stopwords_file_is_loaded():
     from secure_autofix.masking.detectors import _KO_STOPWORDS
     assert {"정보", "이메일", "주소", "고객"} <= _KO_STOPWORDS
+
+
+def test_fstring_placeholder_is_not_secret():
+    assert Masker().mask('basic = f"x-access-token:{token}".encode()', TokenVault()).spans == []
