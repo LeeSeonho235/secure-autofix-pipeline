@@ -190,3 +190,52 @@ def test_scan_finds_secret_and_respects_marker(tmp_path):
     findings = scan_repo(tmp_path)
     assert [(f.line, f.entity, f.block) for f in findings] == [(1, "API_KEY", True)]
     assert "abcDEF" not in str(findings[0])  # 앞 4글자만 출력
+
+
+# ---------- P4: 권한 보존 · 하드닝 옵션 ----------
+
+def _exec_repo(tmp_path):
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "run_tests.sh").write_text("#!/bin/sh\necho ran-ok\n")
+    (src / "run_tests.sh").chmod(0o755)
+    (src / "data.txt").write_text("x")
+    (src / "data.txt").chmod(0o644)
+    return src
+
+
+def test_copy_preserves_exec_bit_and_no_world_write(tmp_path):
+    import stat
+
+    from secure_autofix.sandbox.runner import copy_workspace
+    dst = copy_workspace(_exec_repo(tmp_path))
+    assert (dst / "run_tests.sh").stat().st_mode & 0o777 == 0o755
+    assert (dst / "data.txt").stat().st_mode & 0o777 == 0o644
+    for p in [dst, *dst.rglob("*")]:
+        assert not p.stat().st_mode & stat.S_IWOTH, p
+    assert dst.parent.stat().st_mode & 0o777 == 0o700
+
+
+def test_executable_script_runs_in_local_sandbox(tmp_path):
+    r = LocalSandbox().run(_exec_repo(tmp_path), "./run_tests.sh")
+    assert r.passed and "ran-ok" in r.output
+
+
+@pytest.mark.skipif(not DockerSandbox.available(), reason="Docker 데몬 없음")
+def test_executable_script_runs_in_docker_sandbox(tmp_path):
+    import subprocess
+    if subprocess.run(["docker", "image", "inspect", "secure-autofix-sandbox:py312"],
+                      capture_output=True).returncode != 0:
+        pytest.skip("샌드박스 이미지 없음")
+    r = DockerSandbox(timeout_s=60).run(_exec_repo(tmp_path), "./run_tests.sh && python -c \"import os; open('written', 'w'); print(os.getuid())\"")
+    assert r.passed and "ran-ok" in r.output, r.output
+    assert r.output.strip().splitlines()[-1] != "0"  # 컨테이너는 root 가 아님
+
+
+def test_docker_hardening_options():
+    sbx = DockerSandbox(runtime="runsc", seccomp_profile="/etc/autofix/seccomp.json", ulimit_fsize=20480)
+    cmd = " ".join(sbx.build_command(Path("/tmp/ws"), "pytest", "n"))
+    for flag in ("--runtime runsc", "seccomp=/etc/autofix/seccomp.json", "--ulimit nofile=1024:1024",
+                 "--ulimit fsize=20480:20480"):
+        assert flag in cmd
+    assert "--runtime" not in " ".join(DockerSandbox().build_command(Path("/tmp/ws"), "x", "n"))

@@ -63,7 +63,9 @@ def cmd_repair(args) -> int:
 
     sbx_kwargs = {"timeout_s": args.timeout}
     if args.sandbox in ("docker", "auto"):
-        sbx_kwargs.update(image=args.image, memory=args.memory, cpus=args.cpus)
+        sbx_kwargs.update(image=args.image, memory=args.memory, cpus=args.cpus, runtime=args.runtime,
+                          seccomp_profile=args.seccomp_profile, ulimit_nofile=args.ulimit_nofile,
+                          ulimit_fsize=args.ulimit_fsize)
     sandbox = build_sandbox(args.sandbox, **sbx_kwargs)
 
     failure_log = Path(args.failure_log).read_text(encoding="utf-8") if args.failure_log else None
@@ -195,6 +197,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--memory", default="512m")
     p.add_argument("--cpus", default="1.0")
     p.add_argument("--timeout", type=int, default=300)
+    p.add_argument("--runtime", default=None, help="Docker 런타임 (예: runsc = gVisor)")
+    p.add_argument("--seccomp-profile", default=None, help="seccomp 프로필 JSON 경로")
+    p.add_argument("--ulimit-nofile", type=int, default=1024)
+    p.add_argument("--ulimit-fsize", type=int, default=None, help="파일 크기 상한 (블록 수)")
     p.add_argument("--allow-test-edits", action="store_true")
     p.add_argument("--allow-new-files", action="store_true", help="패치가 새 파일을 만드는 것을 허용 (보호 목록은 그대로)")
     p.add_argument("--create-pr", action="store_true")
