@@ -25,7 +25,7 @@
 ## 우리 프로젝트에 없는 것 (정직하게)
 - Polaris-Mist의 학습된 탐지기, 유니코드 위장 방어 평가, 외부 도구로 나가는 값 차단.
 - Presidio 수준의 다국어 인식기 범위.
-- 다른 회사 모델에서의 실험(지금은 Claude Haiku 5.5, Sonnet 5.5만).
+- 큰 규모 실험: 지금은 세 회사 4개 모델(Claude Haiku · Sonnet 5.5, Gemini 3.5 Flash-Lite, Qwen 3.8 27B), 버그 24개 이하의 파일럿이다.
 
 ## 출처
 - Polaris-Mist: Liu et al., "Polaris-Mist: Fast Reversible Privacy Gateways for Enterprise Cloud LLM and Agent Workflows", arXiv:2612.00074v3 (2026-12-10), RightWay AI Research
