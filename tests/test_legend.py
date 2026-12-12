@@ -139,3 +139,20 @@ def test_repair_cli_legend_flag():
     assert p.parse_args(["repair", "--test-cmd", "x"]).legend is True
     assert p.parse_args(["repair", "--test-cmd", "x", "--no-legend"]).legend is False
     assert p.parse_args(["proxy", "--legend"]).legend is True
+
+
+# ---- C6: 구조만 범례 (속성 빼기 실험) ----
+def test_shape_legend_drops_semantic_attributes():
+    from secure_autofix.masking.legend import describe
+    assert describe("RRN", RRN_FOREIGN, "shape") == "shape NNNNNN-NNNNNNN; 13 digits"   # 등록 종류 · G 범위 없음
+    assert describe("CARD", MC2, "shape") == "shape NNNN NNNN NNNN NNNN; 16 digits"      # 브랜드 · Luhn 없음
+    assert describe("PHONE", PHONE_INTL, "shape") == "shape +82-10-NNNN-NNNN; 12 digits"
+    d = describe("EMAIL", EMAIL_UP, "shape")
+    assert d.startswith("shape Aaaaaaa.Aaaa@") and "ACME" not in d and "Seoyeon" not in d
+
+
+def test_gateway_shape_legend():
+    gw = SecureGateway(ScriptedLLM(["ok"]), Masker(), legend="shape")
+    masked, _ = gw.mask_messages([{"role": "user", "content": f"x {RRN_FOREIGN}"}], TokenVault())
+    head = masked[0]["content"].split("\n\n", 1)[0]
+    assert "shape NNNNNN-NNNNNNN" in head and "foreign" not in head and "valid" not in head

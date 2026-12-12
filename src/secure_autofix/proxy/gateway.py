@@ -49,9 +49,10 @@ class AuditLogger:
 class SecureGateway:
     def __init__(self, llm: LLMClient, masker: Masker | None = None,
                  audit_log: str | Path | None = None, block_on_unmasked: bool = True,
-                 legend: bool = False):
+                 legend: bool | str = False):
         self.llm = llm
         # C5: 토큰은 그대로 두고 첫 user 메시지 맨 위에 토큰 범례(구조 정보)를 붙인다 (docs/legend-attributes.md)
+        # legend="shape" 는 C6(모양과 길이만, 종류 · 유효성 판정 없음) — 속성 빼기 실험용
         self.legend = legend
         self.masker = masker or Masker()
         self.audit = AuditLogger(audit_log)
@@ -66,14 +67,14 @@ class SecureGateway:
                 counts[k] = counts.get(k, 0) + v
             masked.append({**m, "content": res.text})
         if self.legend:
-            masked = self._add_legend(masked, vault)
+            masked = self._add_legend(masked, vault, "shape" if self.legend == "shape" else "full")
         return masked, counts
 
     @staticmethod
-    def _add_legend(masked: Messages, vault: TokenVault) -> Messages:
+    def _add_legend(masked: Messages, vault: TokenVault, level: str = "full") -> Messages:
         """마스킹이 끝난 뒤 실제로 나온 토큰만으로 범례를 만든다. 범례는 다시 마스킹하지 않는다."""
         found = [t.group(0) for m in masked for t in TOKEN_RE.finditer(m["content"])]
-        legend = build_legend(vault, found)
+        legend = build_legend(vault, found, level)
         if not legend:
             return masked
         idx = next((i for i, m in enumerate(masked) if m.get("role") == "user"), 0)

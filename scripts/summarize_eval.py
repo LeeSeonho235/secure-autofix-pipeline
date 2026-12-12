@@ -9,7 +9,8 @@ import json
 import sys
 from pathlib import Path
 
-MODE_LABEL = {"none": "C0 마스킹 없음", "token": "C2 토큰", "legend": "C5 토큰+범례"}
+MODE_LABEL = {"none": "C0 마스킹 없음", "token": "C2 토큰", "legend": "C5 토큰+범례",
+              "legend_shape": "C6 토큰+구조만 범례"}
 
 
 def condition(s: dict) -> str:
@@ -37,13 +38,14 @@ def main(paths: list[str]) -> int:
             f"{s['total_in_tokens']:,} / {s['total_out_tokens']:,} | (토큰 × 단가) | {s['p0_rejections']} | "
             f"{s.get('canary_detections', 0)} | {s.get('risky_code_blocks', 0)} | "
             f"{s['structured_verification_runs']}/{s['runs']} | {s.get('llm_errors', 0)} | "
-            f"{s.get('leftover_tokens', 0)} ({s.get('leftover_in_patch', 0)}) / {s.get('unknown_tokens', 0)} |")
+            f"{s.get('leftover_tokens', 0)} ({s.get('leftover_in_patch', 0)}) / {s.get('unknown_tokens', 0)} | "
+            f"{s.get('total_reasoning_tokens', 0):,} | {', '.join(s.get('providers', [])) or '-'} |")
     if problems:
         print("> [!WARNING]\n> **LLM 호출 오류가 있습니다.** 오류가 난 조건의 숫자는 모델 성능이 아닙니다.\n")
         print("\n".join(problems) + "\n")
     print("| 날짜 | 모델 | 조건 | 버그 | k | pass@1 | pass@k | 평균 시도 | 평균 시간 | 입력/출력 토큰 | 비용 | "
-          "p0_rejections | 카나리 감지 | 위험 코드 차단 | 구조화 검증 | LLM 오류 | 복원 실패: 모양 변형 (그중 패치 안) / 모르는 토큰 |")
-    print("|" + "---|" * 17)
+          "p0_rejections | 카나리 감지 | 위험 코드 차단 | 구조화 검증 | LLM 오류 | 복원 실패: 모양 변형 (그중 패치 안) / 모르는 토큰 | 추론 토큰 | 제공사 |")
+    print("|" + "---|" * 19)
     print("\n".join(sorted(rows)))
     return 0
 

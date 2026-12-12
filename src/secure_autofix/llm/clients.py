@@ -27,6 +27,20 @@ class LLMClient(Protocol):
     def complete(self, messages: Messages, **kwargs) -> str: ...
 
 
+def _extra_body() -> dict:
+    """LLM_EXTRA_BODY: 요청 본문에 더할 JSON (예: OpenRouter 의 provider 고정 · reasoning 끄기).
+    평가 조건을 실행 전에 고정해 두는 용도. model · messages 는 덮어쓸 수 없다."""
+    raw = os.getenv("LLM_EXTRA_BODY", "").strip()
+    if not raw:
+        return {}
+    body = json.loads(raw)
+    if not isinstance(body, dict):
+        raise ValueError("LLM_EXTRA_BODY 는 JSON 객체여야 합니다")
+    for k in ("model", "messages", "stream"):
+        body.pop(k, None)
+    return body
+
+
 class OpenAICompatibleClient:
     """OpenAI Chat Completions 호환 API (OpenAI, Azure 호환 게이트웨이, vLLM, Ollama 등)."""
 
@@ -38,6 +52,8 @@ class OpenAICompatibleClient:
         self.api_key = clean_key(api_key or os.getenv("LLM_API_KEY", ""))
         self.model = (model or os.getenv("LLM_MODEL", "gpt-4o-mini")).strip()
         self.timeout = timeout
+        self.extra_body = _extra_body()
+        self.last_provider = ""
         self._http = httpx.Client(timeout=timeout, transport=transport,
                                   event_hooks=egress.hooks(self.base_url))
 
@@ -48,15 +64,19 @@ class OpenAICompatibleClient:
         return r.json()
 
     def complete(self, messages: Messages, **kwargs) -> str:
-        payload = {"model": kwargs.pop("model", self.model), "messages": messages,
+        payload = {**self.extra_body, "model": kwargs.pop("model", self.model), "messages": messages,
                    "temperature": kwargs.pop("temperature", 0.1), **kwargs}
         data = self.raw_chat(payload)
-        self.last_usage = data.get("usage") or {}   # 평가 스크립트의 토큰 집계용
-        return data["choices"][0]["message"]["content"]
+        usage = dict(data.get("usage") or {})   # 평가 스크립트의 토큰 집계용
+        details = usage.get("completion_tokens_details") or {}
+        usage["reasoning_tokens"] = int(details.get("reasoning_tokens") or 0)
+        self.last_usage = usage
+        self.last_provider = str(data.get("provider") or "")   # OpenRouter 가 실제로 보낸 제공사
+        return data["choices"][0]["message"].get("content") or ""
 
     def stream(self, messages: Messages, **kwargs) -> Iterator[str]:
         """SSE 스트리밍. 텍스트 조각(delta.content)만 순서대로 내보낸다."""
-        payload = {"model": kwargs.pop("model", self.model), "messages": messages,
+        payload = {**self.extra_body, "model": kwargs.pop("model", self.model), "messages": messages,
                    "temperature": kwargs.pop("temperature", 0.1), **kwargs, "stream": True}
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         with self._http.stream("POST", f"{self.base_url}/chat/completions", json=payload,

@@ -239,7 +239,7 @@ def test_summarize_labels_kvalue(tmp_path, capsys):
     p.write_text(json.dumps({"summary": s}), encoding="utf-8")
     summarize_eval.main([str(p)])
     out = capsys.readouterr().out
-    assert "kvalue · C5 토큰+범례" in out and "| 2 (0) / 0 |" in out
+    assert "kvalue · C5 토큰+범례" in out and "| 2 (0) / 0 | 0 | - |" in out
 
 
 def test_metered_gateway_splits_leftover_analysis_vs_patch():
@@ -313,3 +313,28 @@ def test_kvalue_v2b_is_disjoint_from_v2():
     for b in v2b:
         assert (KVALUE_V2B.parent / b["path"] / b["target"]).is_file() and b["id"].startswith("kvalue_v2b/")
         assert b["id"].split("/", 1)[1] in (KVALUE_V2B.parent / "SPEC.md").read_text(encoding="utf-8")
+
+
+def test_extra_body_reasoning_and_provider(monkeypatch):
+    """LLM_EXTRA_BODY 가 요청에 들어가고, 추론 토큰 · 실제 제공사가 기록된다 (다른 회사 모델 실험용)."""
+    import httpx
+
+    from secure_autofix.llm import OpenAICompatibleClient
+    monkeypatch.setenv("LLM_EXTRA_BODY", '{"provider": {"order": ["X"], "allow_fallbacks": false}, '
+                                         '"reasoning": {"enabled": false}, "model": "evil"}')
+    seen = []
+
+    def handler(req):
+        seen.append(json.loads(req.content))
+        return httpx.Response(200, json={"provider": "X", "choices": [{"message": {"content": None}}],
+                                         "usage": {"prompt_tokens": 5, "completion_tokens": 7,
+                                                   "completion_tokens_details": {"reasoning_tokens": 3}}})
+
+    c = OpenAICompatibleClient(base_url="https://openrouter.ai/api/v1", api_key="k", model="m",
+                               transport=httpx.MockTransport(handler))
+    m = eval_repair.Meter(c)
+    assert m.complete([{"role": "user", "content": "hi"}]) == ""
+    body = seen[0]
+    assert body["model"] == "m" and body["provider"]["allow_fallbacks"] is False
+    assert body["reasoning"] == {"enabled": False}
+    assert (m.out_tokens, m.reasoning_tokens, m.providers) == (7, 3, {"X"})

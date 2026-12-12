@@ -157,7 +157,30 @@ _DESCRIBERS = {"PHONE": _phone, "RRN": _rrn, "CARD": _card, "EMAIL": _email,
                "BRN": _brn}
 
 
-def describe(entity: str, value: str) -> str:
+def _case_shape(raw: str) -> str:
+    return "".join("N" if c.isdigit() else ("A" if c.isupper() else "a") if c.isalpha() else c for c in raw)
+
+
+def describe_shape(entity: str, value: str) -> str:
+    """C6 (구조만): 모양과 길이만. 종류 · 브랜드 · 등록 종류 · 유효성 판정은 넣지 않는다.
+    휴대폰 식별번호 · 국가번호 · 지역번호처럼 속성 목록에서 공개 범위로 정한 앞자리는 모양에 그대로 둔다."""
+    digits = re.sub(r"\D", "", value)
+    if entity == "PHONE" and len(digits) >= 8:
+        intl = value.lstrip().startswith("+") or (digits.startswith("82") and len(digits) >= 11)
+        national = "0" + digits[2:] if intl else digits
+        prefix = "070" if national.startswith("070") else "02" if national.startswith("02") else national[:3]
+        keep = (2 + len(prefix) - 1) if intl else len(prefix)
+        return f"shape {_shape(value, keep)}; {len(digits)} digits"
+    if entity in ("RRN", "CARD", "BANK_ACCOUNT", "BRN") and digits:
+        return f"shape {_shape(value)}; {len(digits)} digits"
+    if entity in ("EMAIL", "PASSPORT"):
+        return f"shape {_case_shape(value)}; {len(value)} chars"
+    return f"kind {entity.lower()}; {len(value)} chars"
+
+
+def describe(entity: str, value: str, level: str = "full") -> str:
+    if level == "shape":
+        return describe_shape(entity, value)
     fn = _DESCRIBERS.get(entity)
     if fn is not None:
         try:
@@ -167,7 +190,7 @@ def describe(entity: str, value: str) -> str:
     return f"kind {entity.lower()}; {len(value)} chars"
 
 
-def build_legend(vault: TokenVault, tokens: Iterable[str]) -> str:
+def build_legend(vault: TokenVault, tokens: Iterable[str], level: str = "full") -> str:
     """이번 요청에 나온 토큰들의 범례. 토큰이 없으면 빈 문자열."""
     lines = []
     for tok in dict.fromkeys(tokens):  # 순서 유지 + 중복 제거
@@ -175,5 +198,5 @@ def build_legend(vault: TokenVault, tokens: Iterable[str]) -> str:
         if value is None:
             continue
         entity = tok[1:-1].rsplit("_", 2)[0]
-        lines.append(f"{tok[1:-1]}: {describe(entity, value)}")
+        lines.append(f"{tok[1:-1]}: {describe(entity, value, level)}")
     return (HEADER + "\n" + "\n".join(lines)) if lines else ""
