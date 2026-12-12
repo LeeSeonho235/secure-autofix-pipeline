@@ -39,12 +39,10 @@ def test_rrn_foreign_and_invalid_date():
     assert "birth date valid: no" in describe("RRN", "880230-1000000")  # pii-ok (2월 30일)
 
 
-def test_rrn_legacy_check_digit():
-    # 옛 검증식을 만족하도록 마지막 자리를 계산한 가짜 번호
-    body = "900101100000"
-    s = sum(int(a) * w for a, w in zip(body, (2, 3, 4, 5, 6, 7, 8, 9, 2, 3, 4, 5), strict=True))
-    ok = body + str((11 - s % 11) % 10)
-    assert "legacy check digit valid: yes" in describe("RRN", ok)
+def test_rrn_legend_has_no_contested_check_digit():
+    """외국인등록번호 검증식은 자료마다 달라 판정을 주지 않는다 (속성 목록 v2)."""
+    for v in ("940624-5149547", "900101-1000000"):  # pii-ok (python-stdnum 공개 예시 / 가짜 값)
+        assert "check digit" not in describe("RRN", v)
 
 
 def test_card_brand_and_luhn():

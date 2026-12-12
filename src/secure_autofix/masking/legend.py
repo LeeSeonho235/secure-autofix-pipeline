@@ -19,7 +19,6 @@ from .vault import TokenVault
 HEADER = ("[Placeholder legend] Structural facts about the redacted values below. "
           "No original digits or characters are shown except the public prefixes noted.")
 
-_RRN_WEIGHTS = (2, 3, 4, 5, 6, 7, 8, 9, 2, 3, 4, 5)
 _KR_SECOND_LEVEL = {"co", "ac", "go", "or", "ne", "re", "pe", "mil", "hs", "ms", "es", "sc", "kg"}
 
 
@@ -98,22 +97,17 @@ def _rrn_birth_valid(d: str) -> bool:
         return False
 
 
-def _rrn_legacy_check(d: str) -> bool:
-    """2020.10 이전 부여 번호의 검증 자리. 이후 새로 부여된 번호에는 성립하지 않는다."""
-    s = sum(int(a) * w for a, w in zip(d[:12], _RRN_WEIGHTS, strict=True))
-    base = 13 if d[6] in "5678" else 11
-    return (base - s % 11) % 10 == int(d[12])
-
-
 def _rrn(raw: str) -> str:
     d = re.sub(r"\D", "", raw)
     if len(d) != 13:
         raise ValueError("not an RRN shape")
     hyphen = "-" in raw
     kind = "foreign registration (G in 5-8)" if d[6] in "5678" else "domestic (G in 1-4)"
+    # 속성 목록 v2: "legacy check digit valid" 를 뺐다. 외국인등록번호 검증식이 자료마다 달라서(11 기준 vs 13 기준)
+    # 우리 판정이 대상 코드의 규칙과 어긋나면 LLM 이 없는 규칙을 지어낸다 (kvalue_v2 Haiku C5, docs/evaluation.md 4장)
     parts = [f"shape {'YYMMDD-GNNNNNN' if hyphen else 'YYMMDDGNNNNNN'} ({'with' if hyphen else 'no'} hyphen)",
              f"{len(d)} digits", f"birth date valid: {'yes' if _rrn_birth_valid(d) else 'no'}",
-             f"type {kind}", f"legacy check digit valid: {'yes' if _rrn_legacy_check(d) else 'no'}"]
+             f"type {kind}"]
     return "; ".join(parts)
 
 

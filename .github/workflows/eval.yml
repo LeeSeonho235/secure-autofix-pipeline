@@ -4,6 +4,7 @@
 #   suite=kvalue   : 한국형 값 버그 파일럿 8개. 조건 C0(마스킹 없음) / C2(토큰) / C5(토큰+범례)
 #   suite=kvalue_v1: kvalue 와 같고 테스트 함수 이름만 중립화 (benchmarks/repair/kvalue_v1/SPEC.md)
 #   suite=kvalue_v2: 실제 공개 검증 코드(python-stdnum)의 기계적 변이 24개 (benchmarks/repair/kvalue_v2/SPEC.md)
+#   suite=kvalue_v2b: v2 에 뽑히지 않은 변이의 새 표본 11개 (benchmarks/repair/kvalue_v2b/SPEC.md)
 #
 # 준비: Settings → Secrets and variables → Actions → New repository secret
 #        이름 OPENROUTER_API_KEY, 값 = OpenRouter 키 (sk-or-...)
@@ -26,9 +27,9 @@ on:
         description: "일부 버그만 (쉼표 구분, 비우면 전부)"
         default: ""
       suite:
-        description: "버그셋: quixbugs | quixbugs_c5 (일반 버그 20개, C0/C2/C5) | kvalue (값 버그 파일럿 8개) | kvalue_v1 | kvalue_v2 (python-stdnum 변이 24개)"
+        description: "버그셋: quixbugs | quixbugs_c5 (일반 버그 20개, C0/C2/C5) | kvalue (값 버그 파일럿 8개) | kvalue_v1 | kvalue_v2 (stdnum 변이 24개) | kvalue_v2b (새 표본 11개)"
         type: choice
-        options: [quixbugs, quixbugs_c5, kvalue, kvalue_v1, kvalue_v2]
+        options: [quixbugs, quixbugs_c5, kvalue, kvalue_v1, kvalue_v2, kvalue_v2b]
         default: quixbugs
 
 permissions:
@@ -45,7 +46,7 @@ jobs:
           SUITE: ${{ inputs.suite }}
         run: |
           case "$SUITE" in
-            kvalue|kvalue_v1|kvalue_v2)
+            kvalue|kvalue_v1|kvalue_v2|kvalue_v2b)
               M='{"cond":[{"name":"c0-none","flags":"--mask-mode none"},{"name":"c2-token","flags":"--mask-mode token"},{"name":"c5-legend","flags":"--mask-mode legend"}]}' ;;
             quixbugs_c5)
               M='{"cond":[{"name":"c0-none","flags":"--inject-fake-pii --mask-mode none"},{"name":"c2-token","flags":"--inject-fake-pii --mask-mode token"},{"name":"c5-legend","flags":"--inject-fake-pii --mask-mode legend"}]}' ;;
@@ -101,7 +102,7 @@ jobs:
           # COND_FLAGS 는 고정된 matrix 값이라 일부러 따옴표 없이 펼친다
           # shellcheck disable=SC2086
           case "$SUITE" in
-            kvalue|kvalue_v1|kvalue_v2) MANIFEST="benchmarks/repair/$SUITE/manifest.json" ;;
+            kvalue|kvalue_v1|kvalue_v2|kvalue_v2b) MANIFEST="benchmarks/repair/$SUITE/manifest.json" ;;
             *) MANIFEST=benchmarks/repair/quixbugs/manifest.json ;;
           esac
           python scripts/eval_repair.py --manifest "$MANIFEST" \
