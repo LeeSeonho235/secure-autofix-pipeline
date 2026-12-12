@@ -12,7 +12,8 @@ import yaml
 
 ROOT = Path(__file__).parent.parent
 WORKFLOWS = [ROOT / ".github/workflows/ci.yml", ROOT / ".github/workflows/demo.yml",
-             ROOT / "examples/workflows/autofix-on-failure.yml", ROOT / ".github/workflows/eval.yml"]
+             ROOT / "examples/workflows/autofix-on-failure.yml", ROOT / ".github/workflows/eval.yml",
+             ROOT / ".github/workflows/live-demo.yml"]
 DEMO = ROOT / "examples" / "buggy_shop"
 
 
@@ -123,3 +124,12 @@ def test_eval_workflow_key_only_in_eval_step():
     assert [s["name"] for s in eval_steps] == ["Run eval"]
     assert wf["permissions"] == {"contents": "read"}
     assert "secrets." not in json.dumps(wf["jobs"]["summary"])
+
+
+def test_live_demo_splits_llm_key_and_write_token():
+    wf = yaml.safe_load((ROOT / ".github/workflows/live-demo.yml").read_text())
+    assert wf["permissions"] == {"contents": "read"}
+    repair, create = wf["jobs"]["repair"], wf["jobs"]["create-pr"]
+    assert "permissions" not in repair
+    assert [s["name"] for s in repair["steps"] if "secrets." in json.dumps(s)] == ["Repair (GitHub 쓰기 권한 없음)"]
+    assert "OPENROUTER" not in json.dumps(create) and create["permissions"]["contents"] == "write"

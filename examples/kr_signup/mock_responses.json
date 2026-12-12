@@ -1,0 +1,3 @@
+[
+  "## ANALYSIS\nPartner API numbers arrive in international form (+82 10-...). After removing non-digits the value starts with \"82\" and has 12 digits, so the length/prefix check rejects it. Convert the leading 82 country code to the domestic 0 before validating.\n\n### FILE: signup/contact.py\n<<<<<<< SEARCH\n    digits = re.sub(r\"\\D\", \"\", raw)\n    if len(digits) != 11 or not digits.startswith(\"01\"):\n=======\n    digits = re.sub(r\"\\D\", \"\", raw)\n    if digits.startswith(\"82\"):\n        digits = \"0\" + digits[2:]\n    if len(digits) != 11 or not digits.startswith(\"01\"):\n>>>>>>> REPLACE\n"
+]

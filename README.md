@@ -173,7 +173,16 @@ curl localhost:8080/v1/chat/completions -H "Authorization: Bearer $OPENAI_API_KE
 - 요청 본문은 1MB(`PROXY_MAX_BODY_BYTES`)를 넘으면 413, 프록시 키마다 분당 60회(`PROXY_RATE_LIMIT`)를 넘으면 429 입니다.
 - `EGRESS_MODE=local_only` 로 두면 LLM 클라이언트가 사설망 · localhost 외의 주소로는 요청을 보내지 못합니다. `ollama` 같은 이름은 실제로 DNS 를 조회해서 **모든 IP 가 사설망일 때만** 허용하고, 조회에 실패하면 막습니다. 검사와 연결 사이에 DNS 응답이 바뀌는 공격(DNS rebinding)까지 막으려면 이름 대신 IP 로 설정하세요. 송신 건수는 `/healthz` 에서 볼 수 있습니다.
 
-### 5) 내 레포의 CI 에 붙이기
+### 5) 실제 LLM 으로 전체 흐름 보기 (Live Demo)
+
+Actions → **Live Demo** → Run workflow. `examples/kr_signup`(제휴사 API에서 `+82` 형식으로 들어온 휴대폰 번호를 처리하지 못하는 가입 코드)를 실제 LLM이 고칩니다.
+
+- 실행 화면 Summary에 **PR 본문**과 **외부 LLM으로 실제로 나간 프롬프트(마스킹 후)**가 함께 표시됩니다. 고객 이름 · 이메일 · 전화번호는 토큰으로, 구조 정보는 범례로 나갑니다.
+- `llm = mock`이면 키 없이, `openrouter`면 `OPENROUTER_API_KEY` 시크릿으로 실행합니다. `legend`를 끄면 토큰만 보내는 비교도 할 수 있습니다.
+- `open_pr`을 켜면 고친 결과로 이 저장소에 PR을 실제로 엽니다(설정 → Actions → General → "Allow GitHub Actions to create and approve pull requests" 필요). 수리 단계에는 GitHub 쓰기 권한이, PR 단계에는 LLM 키가 없습니다.
+- 로컬에서는 `secure-autofix repair ... --save-outbound out/outbound.jsonl`로 같은 기록을 남길 수 있습니다.
+
+### 6) 내 레포의 CI 에 붙이기
 
 [`examples/workflows/autofix-on-failure.yml`](examples/workflows/autofix-on-failure.yml) 을 대상 레포의 `.github/workflows/autofix.yml` 로 복사하고, `LLM_API_KEY` 시크릿과 `AUTOFIX_REF` 변수(설치할 secure-autofix 의 **태그나 커밋 SHA**)를 등록하면 `CI` 워크플로가 실패할 때마다 복구 PR 이 열립니다. 테스트 명령과 샌드박스 이미지는 `AUTOFIX_TEST_CMD`, `AUTOFIX_SANDBOX_IMAGE` 변수로 바꿀 수 있습니다.
 
