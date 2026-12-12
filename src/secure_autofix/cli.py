@@ -55,13 +55,35 @@ def cmd_mask(args) -> int:
     return 0
 
 
+class OutboundRecorder:
+    """외부 LLM 으로 실제로 나간 메시지(마스킹 후)와 받은 응답(복원 전)을 JSONL 로 남긴다.
+    게이트웨이 안쪽(마스킹 뒤)에 끼우므로 원래 값은 기록되지 않는다. 데모 · 감사용."""
+
+    def __init__(self, inner, path: str):
+        self.inner = inner
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.model = getattr(inner, "model", "")
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def complete(self, messages, **kw):
+        out = self.inner.complete(messages, **kw)
+        with self.path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"messages": messages, "response": out}, ensure_ascii=False) + "\n")
+        return out
+
+
 def cmd_repair(args) -> int:
     repo = Path(args.repo).resolve()
     llm_kwargs = {"responses_file": args.mock_responses} if args.llm in ("mock", "scripted") else {}
     if args.llm_base_url:
         llm_kwargs["base_url"] = args.llm_base_url
-    gateway = SecureGateway(build_client(args.llm, **llm_kwargs), _masker(args), audit_log=args.audit_log,
-                            legend=args.legend)
+    llm = build_client(args.llm, **llm_kwargs)
+    if args.save_outbound:
+        llm = OutboundRecorder(llm, args.save_outbound)
+    gateway = SecureGateway(llm, _masker(args), audit_log=args.audit_log, legend=args.legend)
 
     sbx_kwargs = {"timeout_s": args.timeout}
     if args.sandbox in ("docker", "auto"):
@@ -193,6 +215,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--test-cmd", required=True)
     p.add_argument("--failure-log", default=None, help="CI 실패 로그 파일 (없으면 샌드박스에서 직접 재현)")
     p.add_argument("--max-attempts", type=int, default=3)
+    p.add_argument("--save-outbound", default=None,
+                   help="외부 LLM 으로 나간 메시지(마스킹 후)와 응답을 JSONL 로 저장 (데모 · 감사용)")
     p.add_argument("--legend", action=argparse.BooleanOptionalAction, default=True,
                    help="토큰 범례(형식 · 유효성 같은 구조 정보)를 프롬프트 맨 위에 붙임 (기본 켬, docs/evaluation.md 3장)")
     p.add_argument("--llm", default=os.getenv("LLM_PROVIDER", "openai"),

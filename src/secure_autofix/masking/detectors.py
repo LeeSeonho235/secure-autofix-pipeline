@@ -217,7 +217,8 @@ class KeyValueSecretDetector:
 
 _KO_NAME_CONTEXT = re.compile(
     r"(?:이름|성명|담당자|작성자|요청자|고객명|고객|사용자|관리자|user|author|owner|name|maintainer)"
-    r"\s*[:：=]?\s*[\"']?(?P<name>[가-힣]{2,3})(?=[\s\"',.)<>(]|님|씨|$)",
+    # 키 뒤의 닫는 따옴표도 허용: JSON · dict 형식 "name": "김민준"
+    r"[\"']?\s*[:：=]?\s*[\"']?(?P<name>[가-힣]{2,3})(?=[\s\"',.)<>(]|님|씨|$)",
     re.IGNORECASE,
 )
 _KO_NAME_SUFFIX = re.compile(r"(?<![가-힣])(?P<name>[가-힣]{2,3})(?=\s?(?:님|씨))")

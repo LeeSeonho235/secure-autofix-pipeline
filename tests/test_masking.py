@@ -241,3 +241,10 @@ def test_detected_value_is_masked_everywhere():
     out = Masker().mask(text, v).text
     assert "2098206382'" not in out and out.count("[BRN_1_") == 2
     assert "12098206382" in out   # 더 긴 숫자 안의 일부는 건드리지 않는다
+
+
+def test_json_style_name_key():
+    """dict · JSON 형식의 "name": "김민준" 도 이름 문맥으로 잡는다."""
+    from secure_autofix.masking import Masker, TokenVault
+    out = Masker().mask('{"name": "김민준", "id": 3}', TokenVault()).text  # pii-ok
+    assert "김민준" not in out and "[NAME_1_" in out  # pii-ok

@@ -1,0 +1,132 @@
+# 실제 LLM 으로 한국형 값 버그를 고치는 전체 흐름 데모 (examples/kr_signup)
+#
+#   CI 실패 재현 → 마스킹(+범례) → LLM 패치 → 복원 → Docker 샌드박스 검증 → PR
+#
+# 실행: Actions → "Live Demo" → Run workflow
+#   llm      : openrouter (OPENROUTER_API_KEY 시크릿 필요) 또는 mock (키 없이, 정해진 응답)
+#   legend   : 토큰 범례를 붙일지 (끄면 토큰만, 작은 모델은 이 버그를 자주 못 고친다 — docs/evaluation.md)
+#   open_pr  : 고쳐지면 이 저장소에 PR 을 실제로 연다 (검증이 종료 코드뿐이면 draft)
+#              (Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" 필요)
+#
+# 결과: 실행 화면 Summary 에 PR 본문과 "외부로 실제로 나간 프롬프트"(마스킹 후)가 보인다.
+# 단계 분리: repair 단계에는 GitHub 쓰기 권한이 없고, create-pr 단계에는 LLM 키가 없다.
+name: Live Demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      llm:
+        description: "openrouter | mock"
+        type: choice
+        options: [openrouter, mock]
+        default: openrouter
+      model:
+        description: "OpenRouter 모델 ID"
+        default: "anthropic/claude-haiku-5.5"
+      legend:
+        description: "토큰 범례 사용"
+        type: boolean
+        default: true
+      open_pr:
+        description: "고쳐지면 PR 열기"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      fixed: ${{ steps.result.outputs.fixed }}
+    env:
+      DEMO_LLM: ${{ inputs.llm }}
+      LLM_MODEL: ${{ inputs.model }}
+      LLM_BASE_URL: https://openrouter.ai/api/v1
+      DEMO_LEGEND: ${{ inputs.legend }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - run: docker build -f docker/sandbox.Dockerfile -t secure-autofix-sandbox:py312 .
+      - name: CI 실패 재현 (고치기 전)
+        working-directory: examples/kr_signup
+        run: python -m pytest -p no:cacheprovider -q tests || true
+      - name: Repair (GitHub 쓰기 권한 없음)
+        working-directory: examples/kr_signup
+        env:
+          LLM_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          if [ "$DEMO_LLM" = "mock" ]; then
+            LLM_ARGS="--llm mock --mock-responses mock_responses.json"
+          else
+            if [ -z "$LLM_API_KEY" ]; then echo "::error::OPENROUTER_API_KEY 시크릿을 먼저 등록하세요"; exit 1; fi
+            LLM_ARGS="--llm openai --llm-base-url $LLM_BASE_URL"
+          fi
+          if [ "$DEMO_LEGEND" = "true" ]; then LEGEND=--legend; else LEGEND=--no-legend; fi
+          # LLM_ARGS 는 위에서 정한 고정 값이라 일부러 따옴표 없이 펼친다
+          # shellcheck disable=SC2086
+          secure-autofix repair --repo . \
+            --test-cmd "python -m pytest -p no:cacheprovider -q tests" \
+            $LLM_ARGS "$LEGEND" --sandbox docker --max-attempts 3 \
+            --save-outbound ../../out/outbound.jsonl --audit-log ../../out/audit.jsonl \
+            --output ../../out/result.json --pr-bundle ../../out/bundle \
+            --dry-run-pr --pr-body-out ../../out/pr_body.md || true
+      - id: result
+        name: 결과 요약
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          r = json.loads(Path("out/result.json").read_text(encoding="utf-8")) if Path("out/result.json").is_file() else {}
+          fixed = r.get("status") == "fixed"
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"fixed={'true' if fixed else 'false'}\n")
+          lines = [f"## Live Demo: {'✅ 고침' if fixed else '❌ 못 고침'} (상태: {r.get('status', '없음')})", ""]
+          body = Path("out/pr_body.md")
+          if body.is_file():
+              lines += [body.read_text(encoding="utf-8"), ""]
+          out = Path("out/outbound.jsonl")
+          if out.is_file():
+              first = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
+              user = next(m["content"] for m in first["messages"] if m["role"] == "user")
+              lines += ["### 외부 LLM 으로 실제로 나간 프롬프트 (첫 요청, 마스킹 후, 앞부분)", "", "```",
+                        "\n".join(user.splitlines()[:60]), "```"]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write("\n".join(lines) + "\n")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
+        with:
+          name: live-demo-output
+          path: out/
+
+  create-pr:
+    needs: repair
+    if: inputs.open_pr && needs.repair.outputs.fixed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: live-demo-output
+          path: out
+      - name: Create PR (LLM 키 없음)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: secure-autofix create-pr --bundle out/bundle --repo examples/kr_signup --base-branch main
