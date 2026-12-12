@@ -155,6 +155,11 @@ class RepairAgent:
             candidate = scratch_copy(repo)
             try:
                 changes = apply_edits(candidate, parsed.edits, self.policy)
+                if introduced := introduced_secrets(changes, vault):
+                    # LLM 이 토큰을 코드에 그대로 넣으면 복원 단계에서 원래 개인정보가 코드에 하드코딩된다
+                    # (2026-12-12 Haiku 평가에서 실제로 1번 나옴). 값 · 토큰은 오류 메시지에 넣지 않는다.
+                    raise PatchError(f"패치가 가려진 값을 코드에 직접 넣었습니다({', '.join(introduced)}). "
+                                     "특정 테스트 값을 하드코딩하지 말고 일반적인 규칙으로 고치세요")
                 attempt.diff = unified_diff(changes)
                 attempt.warnings = find_risky(changes)
             except PatchError as e:
@@ -195,6 +200,19 @@ def _redact_secrets(text: str) -> str:
         if len(v) >= 8:
             text = text.replace(v, "<redacted>")
     return _SECRETISH.sub(lambda m: (m.group(1) or "") + "<redacted>", text)
+
+
+def introduced_secrets(changes: dict[str, tuple[str, str]], vault: TokenVault) -> list[str]:
+    """패치로 새로 생긴 원래 값(마스킹됐던 값)의 엔티티 종류. 원래 파일에 이미 있던 값은 세지 않는다."""
+    found: list[str] = []
+    for token, value in vault.tokens.items():
+        if len(value) < 6:
+            continue
+        for before, after in changes.values():
+            if after.count(value) > before.count(value):
+                found.append(token[1:-1].rsplit("_", 2)[0])   # [CARD_1_ab12cd] → CARD
+                break
+    return sorted(set(found))
 
 
 def describe_llm_error(e: Exception) -> str:

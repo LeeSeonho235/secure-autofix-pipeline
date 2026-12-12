@@ -269,3 +269,50 @@ def test_docker_canary_detects_runtest_patch(repo):
                          max_attempts=1, policy=PatchPolicy(risky_code="warn")).run(repo)
     assert result.verification_mode == "structured"
     assert not result.fixed and any("조작 감지" in r for r in result.attempts[0].verdict.reasons)
+
+
+def test_introduced_secrets_detects_hardcoded_original_value():
+    """LLM 이 토큰을 코드에 그대로 넣으면 복원 뒤 원래 값이 코드에 하드코딩된다 → 거부 대상."""
+    from secure_autofix.agent.repair_loop import introduced_secrets
+    from secure_autofix.masking import TokenVault
+    v = TokenVault()
+    v.tokenize("CARD", "378282246310005")  # pii-ok (공개 테스트 번호)
+    v.tokenize("BANK_ACCOUNT", "110-345-678901")  # pii-ok
+    before = "def f(x):\n    return x\n"
+    hard = 'def f(x):\n    if x == "378282246310005":\n        return True\n    return x\n'  # pii-ok
+    assert introduced_secrets({"a.py": (before, hard)}, v) == ["CARD"]
+    # 원래 파일에 이미 있던 값은 새로 넣은 것이 아니다
+    assert introduced_secrets({"a.py": (hard, hard + "\n")}, v) == []
+    assert introduced_secrets({"a.py": (before, before.replace("x\n", "x.lower()\n"))}, v) == []
+    acc = 'LAYOUT = "110-345-678901"\n'  # pii-ok
+    assert introduced_secrets({"b.py": ("", acc)}, v) == ["BANK_ACCOUNT"]
+
+
+def test_agent_rejects_patch_that_hardcodes_masked_value(tmp_path):
+    """토큰을 그대로 쓴 패치는 샌드박스에 가기 전에 거부되고, 오류 메시지에 값이 들어가지 않는다."""
+    from secure_autofix.agent import RepairAgent
+    from secure_autofix.llm import ScriptedLLM
+    from secure_autofix.masking import Masker
+    from secure_autofix.proxy import SecureGateway
+    from secure_autofix.sandbox import build_sandbox
+    repo = tmp_path / "r"
+    (repo / "tests").mkdir(parents=True)
+    (repo / "m.py").write_text("def ok(n):\n    return False\n")
+    (repo / "pytest.ini").write_text("[pytest]\npythonpath = .\n")
+    (repo / "tests" / "test_m.py").write_text(
+        'from m import ok\n\n\ndef test_a():\n    assert ok("378282246310005")\n')  # pii-ok
+    resp = ("## ANALYSIS\nx\n\n### FILE: m.py\n<<<<<<< SEARCH\n    return False\n=======\n"
+            "    return n == \"{tok}\"\n>>>>>>> REPLACE\n")
+
+    import re
+
+    def answer(messages):
+        tok = re.search(r"\[CARD_1_[0-9a-f]{6}\]", messages[-1]["content"]).group(0)
+        return resp.format(tok=tok)
+
+    agent = RepairAgent(SecureGateway(ScriptedLLM(answer), Masker()), build_sandbox("local", timeout_s=60),
+                        "python -m pytest -p no:cacheprovider -q tests", max_attempts=1)
+    result = agent.run(repo)
+    assert result.status == "failed"
+    err = result.attempts[0].error
+    assert "가려진 값을 코드에 직접" in err and "CARD" in err and "378282246310005" not in err  # pii-ok
