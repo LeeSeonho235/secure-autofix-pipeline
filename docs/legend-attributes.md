@@ -19,6 +19,7 @@ C5를 일부러 약하게 만들지 않기 위해, **개인정보가 아닌 구�
 | CARD | 브랜드(IIN 범위 기준: visa / mastercard / amex / unknown), 숫자 개수, 그룹 모양(예: NNNN NNNN NNNN NNNN), Luhn 통과 여부 | 없음 | BIN 숫자 (발급사 식별, C4와 공정하게 맞추기 위해 숫자는 주지 않음) |
 | EMAIL | 모양(local@domain), 로컬부 길이, 로컬부 특수문자(`.` `+` `_` `-`) 포함 여부, 로컬부·도메인 대문자 포함 여부, 최상위 도메인(TLD, 예: .co.kr), 도메인 단계 수 | TLD | 도메인 이름 (조직 식별), 로컬부 글자 |
 | BANK_ACCOUNT | 그룹 자릿수 모양(예: NNN-NNN-NNNNNN), 총 숫자 개수 | 없음 | 은행 이름 추정 (값에서 유추한 정보 추가 금지) |
+| BRN (v1 추가) | 모양(예: NNN-NN-NNNNN), 숫자 개수, 검증 자리(국세청 방식) 통과 여부 | 없음 | 값 |
 | PASSPORT | 모양(예: ANNNNNNNN), 글자 수 | 없음 | 값 |
 | 그 밖의 엔티티 (NAME, ADDRESS, IP, 각종 키) | 종류, 글자 수 | 없음 | 값 |
 
@@ -29,6 +30,15 @@ PHONE_1_ab12cd: mobile; country code +82 written; separators '-'; 12 digits; sha
 RRN_1_ab12cd: shape YYMMDDGNNNNNN (no hyphen); 13 digits; birth date valid; type domestic (G in 1-4); legacy check digit valid: no
 CARD_1_ab12cd: brand mastercard; 16 digits; shape NNNN NNNN NNNN NNNN; Luhn valid: yes
 ```
+
+## 변경 기록
+- v0 (2026-12-12): 파일럿 전 고정.
+- v1 (2026-12-12): 사업자등록번호(BRN) 탐지기를 추가하면서 BRN 속성만 추가했다. 다른 엔티티 속성은 v0 그대로다. 버그셋 v2 실행 전에 커밋한다.
+
+## 제품에서 쓰는 법
+- `secure-autofix repair`: 기본으로 켜져 있다. 끄려면 `--no-legend`.
+- 프록시: 기본으로 꺼져 있다. `secure-autofix proxy --legend` 또는 환경변수 `PROXY_LEGEND=1`.
+  범용 대화에서는 수리 이득이 확인되지 않았고, 구조 정보도 외부로 나가기 때문이다.
 
 ## 알려진 한계
 - 범례가 주는 정보가 많을수록 재식별 위험도 커진다. 이 목록은 "수리에 쓸모 있는 최대한"을 기준으로 잡았고, 위험 평가는 본 실험에서 한다.

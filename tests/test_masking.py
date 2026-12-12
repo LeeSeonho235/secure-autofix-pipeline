@@ -231,3 +231,13 @@ def test_stopwords_file_is_loaded():
 
 def test_fstring_placeholder_is_not_secret():
     assert Masker().mask('basic = f"x-access-token:{token}".encode()', TokenVault()).spans == []
+
+
+def test_detected_value_is_masked_everywhere():
+    """문맥으로만 잡히는 값이 다른 곳에서 평문으로 남지 않아야 한다 (같은 값 → 같은 토큰)."""
+    from secure_autofix.masking import Masker, TokenVault
+    text = "사업자번호 2098206382\nassert validate(x) == '2098206382'\nid 12098206382"  # pii-ok (공개 예시)
+    v = TokenVault()
+    out = Masker().mask(text, v).text
+    assert "2098206382'" not in out and out.count("[BRN_1_") == 2
+    assert "12098206382" in out   # 더 긴 숫자 안의 일부는 건드리지 않는다

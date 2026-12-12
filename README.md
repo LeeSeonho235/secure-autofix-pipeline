@@ -199,12 +199,43 @@ curl localhost:8080/v1/chat/completions -H "Authorization: Bearer $OPENAI_API_KE
 | `ADDRESS` | 서울시 강남구 테헤란로 123 | 시/도 + 시/군/구 + 도로명 + 번호 |
 | `BANK_ACCOUNT` | 계좌 110-123-456789 | `계좌` · `account` 문맥이 있을 때만 |
 | `PASSPORT` | 여권번호 M12345678, M123A4567 | `여권` · `passport` 문맥이 있을 때만 |
-
-탐지는 전각 문자(`＠`, `０１０`)를 NFKC 로 정규화한 사본에서 하고, 결과 위치를 원문으로 되돌려 치환합니다.
-이름 탐지에서 제외할 일반 명사(정보, 이메일, 주소 등)는 [`ko_name_stopwords.txt`](src/secure_autofix/masking/data/ko_name_stopwords.txt) 에서 관리합니다.
+| `BRN` | 사업자등록번호 116-82-00276 | 구분자 + 검증 자리(국세청 방식), 숫자 10자리만 있으면 `사업자` · `business` 문맥이 있을 때만 |
 | `IP` | 10.0.3.12 | 정규식 (127.0.0.1 등 허용 목록) |
 
+한 곳에서 잡힌 값은 같은 글자가 나오는 다른 곳도 같은 토큰으로 가립니다(문맥으로만 잡히는 값이 다른 줄에서 새지 않게).
+탐지는 전각 문자(`＠`, `０１０`)를 NFKC 로 정규화한 사본에서 하고, 결과 위치를 원문으로 되돌려 치환합니다.
+이름 탐지에서 제외할 일반 명사(정보, 이메일, 주소 등)는 [`ko_name_stopwords.txt`](src/secure_autofix/masking/data/ko_name_stopwords.txt) 에서 관리합니다.
+
 NER 모델 사용: `pip install -e ".[ner]"` 후 `--ner --ner-model <HuggingFace 모델>`.
+
+---
+
+## 수리 인지형 마스킹: 토큰 범례
+
+값을 토큰으로만 가리면, **값 자체가 버그의 원인일 때** AI가 고칠 단서를 잃습니다. 예를 들어 테스트가 `normalize_phone("[PHONE_1_ab12cd]") == "[PHONE_2_ab12cd]"`로 바뀌면 입력이 `+82` 형식인지 알 수 없습니다.
+
+그래서 `repair`는 토큰은 그대로 두고, 프롬프트 맨 위에 **개인정보가 아닌 구조 정보**만 범례로 붙입니다.
+
+```
+[Placeholder legend] Structural facts about the redacted values below. ...
+PHONE_1_ab12cd: mobile; country code +82 written: yes; prefix 010; separators '-'; 12 digits; shape +82-10-NNNN-NNNN
+RRN_1_ab12cd: shape YYMMDDGNNNNNN (no hyphen); 13 digits; birth date valid: yes; type domestic (G in 1-4); ...
+CARD_1_ab12cd: brand mastercard; 16 digits; shape NNNN NNNN NNNN NNNN; Luhn valid: yes
+```
+
+- 넣는 것과 빼는 것(생년월일 · 성별 · 도메인 이름 등은 넣지 않음)은 [`docs/legend-attributes.md`](docs/legend-attributes.md)에 고정돼 있습니다.
+- `repair`는 기본으로 켜져 있고(`--no-legend`로 끔), 프록시는 선택입니다(`--legend` 또는 `PROXY_LEGEND=1`).
+- 토큰 형식 · 복원 · 남은 토큰 검사는 그대로입니다.
+
+파일럿 결과(한국형 값 버그 8개 × 3회, 미리 정한 판단 규칙, [`docs/evaluation.md`](docs/evaluation.md) 3장):
+
+| 모델 | 마스킹 없음 | 토큰만 | 토큰 + 범례 |
+|---|---|---|---|
+| Claude Haiku 5.5 — 성공률 (pass@1) | 1.000 | **0.500** | 1.000 |
+| Claude Sonnet 5.5 — 성공률 / 출력 토큰 | 1.000 / 6,852 | 1.000 / **19,407** | 1.000 / 7,443 |
+| Haiku — 일반 버그(QuixBugs 20개) | 1.000 | 1.000 | 1.000 |
+
+토큰만 쓰면 작은 모델은 "테스트 데이터가 망가졌다"며 수정을 거부하거나 토큰 자체를 처리하는 코드를 쓰고, 큰 모델은 같은 버그를 2.8배 긴 추론으로 고칩니다. 범례를 붙이면 두 모델 모두 마스킹하지 않았을 때와 비슷해집니다. 버그 8개짜리 파일럿이라, 실제 공개 검증 코드(python-stdnum)를 기계적으로 변이한 24개짜리 [v2](benchmarks/repair/kvalue_v2/SPEC.md)로 다시 확인합니다.
 
 ---
 
@@ -224,7 +255,7 @@ python scripts/eval_masking.py --show-errors        # dev, holdout 을 따로 �
 
 예전 README 에는 한 벌의 데이터로 "누출 0%, 오탐 0%" 라고 적었는데, 규칙을 만들 때 본 데이터로 잰 숫자라 실제와 달랐습니다. holdout 에서 남은 실패(문맥 없는 이름, `DB_PASS` 같은 키 이름, "관리자 권한")는 holdout 을 공정하게 유지하려고 일부러 고치지 않았습니다. CI 는 holdout 누출률 25% · 오탐률 10% 를 넘으면 실패합니다.
 
-복구 성능 평가(QuixBugs, pass@k, 마스킹 ON/OFF 비교)는 [`docs/evaluation.md`](docs/evaluation.md) 에 있습니다. 평가 장치는 정답 패치로 20/20 동작을 확인했고(20개 모두 JUnit 비교), **실제 LLM 성능은 Actions 의 "Eval (LLM)" 워크플로로 측정합니다** (OpenRouter 키를 `OPENROUTER_API_KEY` 시크릿으로 등록 후 실행).
+복구 성능 평가는 [`docs/evaluation.md`](docs/evaluation.md) 에 있습니다. Actions 의 "Eval (LLM)" 워크플로로 실행합니다(OpenRouter 키를 `OPENROUTER_API_KEY` 시크릿으로 등록, `suite`로 버그셋 선택: `quixbugs`, `quixbugs_c5`, `kvalue`, `kvalue_v1`, `kvalue_v2`). 실행 기록에는 무효였던 실행과 하네스 결함(카나리 흔적 유출, 수정 완료)도 그대로 남겨 두었습니다.
 
 > ⚠️ holdout 도 우리 팀이 썼기 때문에 완전히 독립된 데이터는 아닙니다. 최종 보고서에는 규칙을 보지 않은 사람이 실제 CI 로그 · 코드 주석에서 모은 샘플로 다시 재는 것을 권장합니다.
 
@@ -293,7 +324,9 @@ secure-autofix-pipeline/
 - `tools` · `response_format` 필드는 아직 마스킹하지 못해 거부합니다.
 - 테스트 실행 조작 방어(카나리 · 패치 내용 검사)는 우회 표기를 쓴 악성 패치까지 완벽히 막지는 못합니다 (사람 리뷰 필요).
 - 속도 제한은 프로세스 메모리 기반이라 프록시를 여러 대 띄우면 대수만큼 늘어납니다.
-- 실제 LLM 의 복구 성공률은 아직 측정하지 않았습니다 ([`docs/evaluation.md`](docs/evaluation.md)).
+- LLM 복구 실험은 아직 작은 규모입니다(값 버그 8개, Claude 모델 2개). 24개짜리 v2와 다른 회사 모델로 넓혀야 합니다.
+- 범례는 구조 정보(형식 · 유효성)를 외부로 보냅니다. 재식별 위험 평가는 아직 하지 않았습니다.
+- 버그 코드가 만든 **파생 값**(예: 전화번호가 망가진 `'821-0345-67890'`)은 형식이 달라 탐지기가 잡지 못하고 실패 로그로 나갈 수 있습니다.
 - 마스킹은 탐지한 것만 가립니다. 탐지기가 놓친 값은 그대로 나갑니다 (레포 시크릿 검사 · 이름 목록으로 보완).
 - 문맥 없이 등장하고 이름 목록에도 없는 한국어 이름은 규칙으로 잡기 어렵습니다 → 한국어 NER 모델 파인튜닝이 다음 단계입니다.
 - 현재 샌드박스 기본 이미지는 Python 프로젝트 기준입니다. 다른 언어는 이미지와 `--test-cmd` 만 바꾸면 됩니다.

@@ -64,6 +64,18 @@ def _rrn_ok(value: str) -> bool:
     return 1 <= month <= 12 and 1 <= day <= 31
 
 
+_BRN_WEIGHTS = (1, 3, 7, 1, 3, 7, 1, 3, 5)
+
+
+def _brn_ok(value: str) -> bool:
+    """사업자등록번호 검증 자리 (국세청 방식). 첫 세 자리 101 미만은 없는 번호."""
+    d = [int(c) for c in re.sub(r"\D", "", value)]
+    if len(d) != 10 or d[0] * 100 + d[1] * 10 + d[2] < 101:
+        return False
+    s = sum(a * w for a, w in zip(d[:9], _BRN_WEIGHTS, strict=True)) + (d[8] * 5) // 10
+    return (10 - s % 10) % 10 == d[9]
+
+
 @dataclass
 class Pattern:
     entity: str
@@ -108,6 +120,10 @@ DEFAULT_PATTERNS: list[Pattern] = [
     # 임의 스킴 URL 의 비밀번호 부분 (예: https 주소의 user:pass@ 부분). DB 스킴은 위 DB_URL 이 통째로 잡는다
     Pattern("URL_CREDENTIAL", re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s:@/]+:([^\s@/]+)@"), group=1),
     Pattern("CARD", re.compile(r"(?<!\d)(?:\d{4}[- ]?){3}\d{1,4}(?!\d)"), validator=_luhn_ok),
+    # 사업자등록번호: 구분자(- 또는 공백)가 있으면 검증 자리만으로, 10자리 숫자만 있으면 문맥 키워드가 있을 때만
+    Pattern("BRN", re.compile(r"(?<![\d-])\d{3}(?:\s*-\s*|\s)\d{2}(?:\s*-\s*|\s)\d{5}(?![\d-])"), validator=_brn_ok),
+    Pattern("BRN", re.compile(r"(?i)(?:사업자|business|\bbrn\b)[^\d\n]{0,20}(?<!\d)(\d{10})(?!\d)"), group=1,
+            validator=_brn_ok),
     Pattern("PHONE", re.compile(
         r"(?<![\d-])(?:\+82[- ]?|0)1[016789][- .]?\d{3,4}[- .]?\d{4}(?![\d-])")),
     Pattern("PHONE", re.compile(r"(?<![\d-])0(?:2|[3-6][1-5]|70)[- .]?\d{3,4}[- .]?\d{4}(?![\d-])"), score=0.9),

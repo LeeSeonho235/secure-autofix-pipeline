@@ -1,6 +1,7 @@
 """P7: 평가 스크립트 (pass@k 계산, oracle 하네스 점검, 마스킹 ON/OFF)."""
 
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -255,3 +256,48 @@ def test_metered_gateway_splits_leftover_analysis_vs_patch():
     gw.chat([{"role": "user", "content": "hi"}], vault=v)
     assert (gw.leftover, gw.leftover_patch) == (3, 1)
     assert len(gw.raw) == 2 and bare in gw.raw[0]
+
+
+# ---- 버그셋 v2 (python-stdnum 변이) ----
+KVALUE_V2 = ROOT / "benchmarks/repair/kvalue_v2/manifest.json"
+
+
+def test_kvalue_v2_manifest_and_report():
+    m = json.loads(KVALUE_V2.read_text(encoding="utf-8"))
+    rep = json.loads((KVALUE_V2.parent / "selection_report.json").read_text(encoding="utf-8"))
+    assert len(m["bugs"]) == sum(v["e_sampled"] for v in rep["modules"].values()) == 24
+    spec = (KVALUE_V2.parent / "SPEC.md").read_text(encoding="utf-8")
+    for b in m["bugs"]:
+        d = KVALUE_V2.parent / b["path"]
+        assert (d / b["target"]).is_file() and (d / "COPYING").is_file() and (d / "NOTICE").is_file()
+        assert b["id"].split("/", 1)[1] in spec
+        # 정답은 원본, 버그 폴더는 정확히 한 곳만 다르다
+        buggy = (d / b["target"]).read_text(encoding="utf-8").splitlines()
+        oracle = (KVALUE_V2.parent / b["oracle"]).read_text(encoding="utf-8").splitlines()
+        assert len(buggy) == len(oracle) and sum(x != y for x, y in zip(buggy, oracle, strict=True)) == 1
+        assert re.findall(r"def (test_\w+)\(", next((d / "tests").glob("test_*.py")).read_text())[0] == "test_case_1"
+
+
+def test_kvalue_v2_oracle_legend_mode(tmp_path, monkeypatch):
+    out = tmp_path / "out"
+    monkeypatch.setattr(sys, "argv", ["eval_repair.py", "--manifest", str(KVALUE_V2), "--k", "1", "--llm", "oracle",
+                                      "--sandbox", "local", "--mask-mode", "legend", "--out", str(out)])
+    assert eval_repair.main() == 0
+    s = json.loads((out / "results.json").read_text(encoding="utf-8"))["summary"]
+    assert s["pass@1"] == 1.0 and s["structured_verification_runs"] == 24 and s["leftover_tokens"] == 0
+
+
+def test_build_v2_helpers():
+    import build_kvalue_v2 as b
+    src = "def f(x):\n    \"\"\"doc 12\"\"\"\n    return x[0:2] == '1256' and x < 3\n"
+    descs = [d for d, _ in b.mutants(src)]
+    assert any("Eq → NotEq" in d for d in descs) and any("'1256' → '256'" in d for d in descs)
+    assert any("정수 2 → 3" in d for d in descs) and any("And → Or" in d for d in descs)
+    assert not any("12" in d and "doc" in d for d in descs)       # docstring 은 건드리지 않는다
+    for _, text in b.mutants(src):
+        compile(text, "m", "exec")
+    tests = b.doctest_to_tests([("doc", ">>> validate('1')  # comment\n'1'\n>>> validate('x')\n"
+                                         "Traceback (most recent call last):\n    ...\nInvalidFormat: ...\n")],
+                               "stdnum.kr.brn", "brn")
+    assert "def test_case_1():\n    assert brn.validate('1') == '1'" in tests
+    assert "pytest.raises(InvalidFormat)" in tests and "comment" not in tests

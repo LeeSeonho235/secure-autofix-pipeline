@@ -19,7 +19,7 @@ ENTITY_PRIORITY = {
     "PRIVATE_KEY": 100, "AWS_ACCESS_KEY": 95, "GITHUB_TOKEN": 95, "API_KEY": 95,
     "SLACK_TOKEN": 95, "GOOGLE_API_KEY": 95, "JWT": 90, "DB_URL": 90, "BEARER": 90,
     "URL_CREDENTIAL": 90, "SECRET": 85,
-    "RRN": 80, "CARD": 80, "BASIC_AUTH": 90, "PASSPORT": 80, "BANK_ACCOUNT": 75, "ADDRESS": 65,
+    "RRN": 80, "CARD": 80, "BRN": 80, "BASIC_AUTH": 90, "PASSPORT": 80, "BANK_ACCOUNT": 75, "ADDRESS": 65,
     "EMAIL": 70, "PHONE": 70, "NAME": 60, "IP": 50,
     "ORG": 40, "LOCATION": 40,
 }
@@ -90,7 +90,27 @@ class Masker:
             and (self.entities is None or s.entity in self.entities)
             and not TOKEN_RE.fullmatch(s.value)  # 이미 마스킹된 토큰은 다시 마스킹하지 않음
         ]
-        return resolve_overlaps(spans)
+        return self._propagate(text, resolve_overlaps(spans))
+
+    @staticmethod
+    def _propagate(text: str, spans: list[Span]) -> list[Span]:
+        """한 곳에서 잡힌 값은 같은 글자가 나오는 다른 곳도 가린다.
+        문맥 키워드로만 잡히는 값(예: 사업자번호 10자리)이 다른 줄에서는 평문으로 새는 것을 막는다."""
+        known = {s.value: s for s in spans if len(s.value) >= 6}
+        if not known:
+            return spans
+        taken = [(s.start, s.end) for s in spans]
+        extra: list[Span] = []
+        for value, ref in known.items():
+            start = 0
+            while (i := text.find(value, start)) != -1:
+                j = i + len(value)
+                inside_word = (i > 0 and text[i - 1].isalnum()) or (j < len(text) and text[j].isalnum())
+                if not inside_word and all(j <= a or i >= b for a, b in taken):
+                    extra.append(Span(i, j, ref.entity, value, ref.score, "propagate"))
+                    taken.append((i, j))
+                start = j
+        return sorted(spans + extra, key=lambda s: s.start) if extra else spans
 
     def mask(self, text: str, vault: TokenVault) -> MaskResult:
         spans = self.detect(text)

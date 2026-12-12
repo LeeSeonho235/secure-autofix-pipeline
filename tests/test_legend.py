@@ -104,3 +104,40 @@ def test_gateway_legend_skipped_when_nothing_masked():
     gw = SecureGateway(ScriptedLLM(["ok"]), Masker(), legend=True)
     masked, _ = gw.mask_messages([{"role": "user", "content": "nothing here"}], TokenVault())
     assert masked[0]["content"] == "nothing here"
+
+
+# ---- 사업자등록번호 (BRN) ----
+def test_brn_detected_with_separators_or_context():
+    from secure_autofix.masking.detectors import _brn_ok
+    assert _brn_ok("116-82-00276") and _brn_ok("2098206382")  # python-stdnum 공개 예시
+    assert not _brn_ok("100-86-08983") and not _brn_ok("116-82-00277")
+    m = Masker()
+    assert "[BRN_1_" in m.mask("validate('116-82-00276')", TokenVault()).text
+    assert "[BRN_1_" in m.mask("x 317 - 81 - 11175 y", TokenVault()).text
+    assert "[BRN_1_" in m.mask("사업자번호 2098206382", TokenVault()).text
+    # 문맥 없는 10자리 숫자와 검증 자리가 틀린 값은 가리지 않는다
+    assert m.mask("order 2098206382", TokenVault()).text == "order 2098206382"
+    assert m.mask("116-82-00277", TokenVault()).text == "116-82-00277"
+
+
+def test_brn_legend():
+    d = describe("BRN", "116-82-00276")
+    assert d == "shape NNN-NN-NNNNN; 10 digits; check digit valid: yes" and "00276" not in d
+
+
+def test_proxy_legend_is_opt_in(monkeypatch):
+    from secure_autofix.proxy.app import create_app
+    monkeypatch.delenv("PROXY_LEGEND", raising=False)
+    app = create_app(llm=ScriptedLLM(["ok"]), insecure_no_auth=True)
+    assert app.state.gateway.legend is False
+    monkeypatch.setenv("PROXY_LEGEND", "1")
+    app = create_app(llm=ScriptedLLM(["ok"]), insecure_no_auth=True)
+    assert app.state.gateway.legend is True
+
+
+def test_repair_cli_legend_flag():
+    from secure_autofix.cli import build_parser
+    p = build_parser()
+    assert p.parse_args(["repair", "--test-cmd", "x"]).legend is True
+    assert p.parse_args(["repair", "--test-cmd", "x", "--no-legend"]).legend is False
+    assert p.parse_args(["proxy", "--legend"]).legend is True
