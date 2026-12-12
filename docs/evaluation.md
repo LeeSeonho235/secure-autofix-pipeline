@@ -293,3 +293,15 @@ QuixBugs 20개 × 3회, 대상 파일 맨 위에 가짜 개인정보 주석을 �
 ### 다음 실행 계획
 - 버그셋 v2: 실제 공개 검증 코드(python-stdnum)에 기계적 변이를 넣어 만든다. 선택 기준 · seed · 판단 규칙을 실행 전에 고정한다(`benchmarks/repair/kvalue_v2/SPEC.md`).
 - 가짜 값 생성기(C4)는 v1 판정 규칙("C2 < C0, C5 ≈ C0 → 구조 정보만으로 충분")에 따라 보류한다.
+
+## 4. 버그셋 v2: 실제 공개 검증 코드의 기계적 변이 (kvalue_v2)
+
+- 만드는 법 · 선택 기준 · 판단 규칙: [`benchmarks/repair/kvalue_v2/SPEC.md`](../benchmarks/repair/kvalue_v2/SPEC.md) (LLM 실행 전에 커밋)
+- python-stdnum 2.2의 주민·외국인등록번호, 사업자등록번호, Luhn 코드에서 변이 176개 → 선택 기준(a~c) 통과 108개 → 중복 제거 64개 → seed로 24개.
+- 하네스 점검(oracle, Docker): C0 · C2 · C5 모두 24/24 fixed, 24/24 structured, 복원 실패 0.
+- 이 버그셋을 만들다가 마스킹 결함을 찾았다: 문맥 키워드로만 잡히는 값(사업자번호 10자리)이 다른 줄에서는 평문으로 남아, 이중 안전장치가 전송을 막았다. → 한 곳에서 잡힌 값은 같은 글자가 나오는 다른 곳도 가리도록 고쳤다.
+- 실행: Actions → Eval (LLM) → `suite = kvalue_v2`, 모델 Haiku 5.5와 Sonnet 5.5, k = 3.
+  프롬프트가 길어(약 3~6만 자) 비용은 v1보다 크다. Sonnet 기준 대략 $5~10으로 추정한다(추정치, 측정 아님).
+
+### 결과
+미측정.

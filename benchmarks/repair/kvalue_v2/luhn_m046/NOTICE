@@ -1,0 +1,1 @@
+stdnum/ 는 python-stdnum 2.2 (LGPL-2.1-or-later, COPYING 참조)에서 가져왔고, 평가용으로 한 곳을 기계적으로 변이했다. tests/ 는 원본 doctest 에서 생성했다.

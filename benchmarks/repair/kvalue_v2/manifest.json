@@ -1,0 +1,198 @@
+{
+  "source": "python-stdnum 2.2 (https://pypi.org/project/python-stdnum/2.2/) 기계적 변이",
+  "license": "LGPL-2.1-or-later (stdnum/), 각 버그 폴더의 COPYING 참조",
+  "bugs": [
+    {
+      "id": "kvalue_v2/rrn_m000",
+      "path": "rrn_m000",
+      "target": "stdnum/kr/rrn.py",
+      "oracle": "_oracle/rrn_m000.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L76: 비교 In → NotIn"
+    },
+    {
+      "id": "kvalue_v2/rrn_m009",
+      "path": "rrn_m009",
+      "target": "stdnum/kr/rrn.py",
+      "oracle": "_oracle/rrn_m009.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L64: 정수 4 → 5"
+    },
+    {
+      "id": "kvalue_v2/rrn_m013",
+      "path": "rrn_m013",
+      "target": "stdnum/kr/rrn.py",
+      "oracle": "_oracle/rrn_m013.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L64: 정수 6 → 7"
+    },
+    {
+      "id": "kvalue_v2/rrn_m020",
+      "path": "rrn_m020",
+      "target": "stdnum/kr/rrn.py",
+      "oracle": "_oracle/rrn_m020.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L64: 정수 9 → 8"
+    },
+    {
+      "id": "kvalue_v2/rrn_m021",
+      "path": "rrn_m021",
+      "target": "stdnum/kr/rrn.py",
+      "oracle": "_oracle/rrn_m021.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L64: 정수 2 → 3"
+    },
+    {
+      "id": "kvalue_v2/rrn_m022",
+      "path": "rrn_m022",
+      "target": "stdnum/kr/rrn.py",
+      "oracle": "_oracle/rrn_m022.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L64: 정수 2 → 1"
+    },
+    {
+      "id": "kvalue_v2/rrn_m046",
+      "path": "rrn_m046",
+      "target": "stdnum/kr/rrn.py",
+      "oracle": "_oracle/rrn_m046.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L66: 정수 10 → 11"
+    },
+    {
+      "id": "kvalue_v2/rrn_m066",
+      "path": "rrn_m066",
+      "target": "stdnum/kr/rrn.py",
+      "oracle": "_oracle/rrn_m066.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L74: 정수 2 → 3"
+    },
+    {
+      "id": "kvalue_v2/brn_m000",
+      "path": "brn_m000",
+      "target": "stdnum/kr/brn.py",
+      "oracle": "_oracle/brn_m000.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L68: 비교 NotEq → Eq"
+    },
+    {
+      "id": "kvalue_v2/brn_m002",
+      "path": "brn_m002",
+      "target": "stdnum/kr/brn.py",
+      "oracle": "_oracle/brn_m002.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L68: 정수 10 → 11"
+    },
+    {
+      "id": "kvalue_v2/brn_m003",
+      "path": "brn_m003",
+      "target": "stdnum/kr/brn.py",
+      "oracle": "_oracle/brn_m003.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L68: 정수 10 → 9"
+    },
+    {
+      "id": "kvalue_v2/brn_m004",
+      "path": "brn_m004",
+      "target": "stdnum/kr/brn.py",
+      "oracle": "_oracle/brn_m004.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L72: 비교 Lt → LtE"
+    },
+    {
+      "id": "kvalue_v2/brn_m005",
+      "path": "brn_m005",
+      "target": "stdnum/kr/brn.py",
+      "oracle": "_oracle/brn_m005.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L72: 비교 Eq → NotEq"
+    },
+    {
+      "id": "kvalue_v2/brn_m006",
+      "path": "brn_m006",
+      "target": "stdnum/kr/brn.py",
+      "oracle": "_oracle/brn_m006.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L72: 비교 Eq → NotEq"
+    },
+    {
+      "id": "kvalue_v2/brn_m008",
+      "path": "brn_m008",
+      "target": "stdnum/kr/brn.py",
+      "oracle": "_oracle/brn_m008.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L72: 문자열 '101' → '11'"
+    },
+    {
+      "id": "kvalue_v2/brn_m024",
+      "path": "brn_m024",
+      "target": "stdnum/kr/brn.py",
+      "oracle": "_oracle/brn_m024.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L88: 정수 3 → 4"
+    },
+    {
+      "id": "kvalue_v2/luhn_m000",
+      "path": "luhn_m000",
+      "target": "stdnum/luhn.py",
+      "oracle": "_oracle/luhn_m000.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L52: 문자열 '0123456789' → '123456789'"
+    },
+    {
+      "id": "kvalue_v2/luhn_m010",
+      "path": "luhn_m010",
+      "target": "stdnum/luhn.py",
+      "oracle": "_oracle/luhn_m010.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L63: 문자열 '0123456789' → '123456789'"
+    },
+    {
+      "id": "kvalue_v2/luhn_m014",
+      "path": "luhn_m014",
+      "target": "stdnum/luhn.py",
+      "oracle": "_oracle/luhn_m014.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L63: 문자열 '0123456789' → '012356789'"
+    },
+    {
+      "id": "kvalue_v2/luhn_m015",
+      "path": "luhn_m015",
+      "target": "stdnum/luhn.py",
+      "oracle": "_oracle/luhn_m015.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L63: 문자열 '0123456789' → '012346789'"
+    },
+    {
+      "id": "kvalue_v2/luhn_m016",
+      "path": "luhn_m016",
+      "target": "stdnum/luhn.py",
+      "oracle": "_oracle/luhn_m016.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L63: 문자열 '0123456789' → '012345789'"
+    },
+    {
+      "id": "kvalue_v2/luhn_m042",
+      "path": "luhn_m042",
+      "target": "stdnum/luhn.py",
+      "oracle": "_oracle/luhn_m042.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L68: 정수 0 → 1"
+    },
+    {
+      "id": "kvalue_v2/luhn_m046",
+      "path": "luhn_m046",
+      "target": "stdnum/luhn.py",
+      "oracle": "_oracle/luhn_m046.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L59: 정수 2 → 3"
+    },
+    {
+      "id": "kvalue_v2/luhn_m047",
+      "path": "luhn_m047",
+      "target": "stdnum/luhn.py",
+      "oracle": "_oracle/luhn_m047.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "mutation": "L59: 정수 2 → 1"
+    }
+  ]
+}
