@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -80,6 +81,8 @@ class Meter:
     def __init__(self, inner):
         self.inner = inner
         self.calls = self.in_chars = self.out_chars = self.in_tokens = self.out_tokens = 0
+        self.reasoning_tokens = 0
+        self.providers: set[str] = set()
 
     def complete(self, messages, **kw):
         out = self.inner.complete(messages, **kw)
@@ -89,6 +92,9 @@ class Meter:
         usage = getattr(self.inner, "last_usage", None) or {}
         self.in_tokens += int(usage.get("prompt_tokens", 0))
         self.out_tokens += int(usage.get("completion_tokens", 0))
+        self.reasoning_tokens += int(usage.get("reasoning_tokens", 0))
+        if prov := getattr(self.inner, "last_provider", ""):
+            self.providers.add(prov)
         return out
 
 
@@ -102,8 +108,9 @@ def main() -> int:
     ap.add_argument("--sandbox", default="docker", choices=["docker", "local", "auto"])
     ap.add_argument("--image", default="secure-autofix-sandbox:py312")
     ap.add_argument("--timeout", type=int, default=60)
-    ap.add_argument("--mask-mode", default="token", choices=["token", "none", "legend"],
-                    help="token: 토큰 마스킹(C2) · none: 마스킹 끔(C0, 평가 전용) · legend: 토큰+범례(C5)")
+    ap.add_argument("--mask-mode", default="token", choices=["token", "none", "legend", "legend_shape"],
+                    help="token: 토큰 마스킹(C2) · none: 마스킹 끔(C0, 평가 전용) · legend: 토큰+범례(C5) · "
+                         "legend_shape: 토큰+구조만 범례(C6, 종류 · 브랜드 · 유효성 판정 없음)")
     ap.add_argument("--no-mask", action="store_true", help="--mask-mode none 과 같음 (이전 이름)")
     ap.add_argument("--inject-fake-pii", action="store_true", help="대상 파일 맨 위에 가짜 PII 주석 삽입")
     ap.add_argument("--only", default=None, help="쉼표로 구분한 버그 id 일부만")
@@ -145,7 +152,8 @@ def main() -> int:
                 kw = {"base_url": args.llm_base_url} if args.llm_base_url else {}
                 inner = build_client(args.llm, **kw)
             meter = Meter(inner)
-            gateway = MeteredGateway(meter, masker, legend=args.mask_mode == "legend")
+            legend = {"legend": True, "legend_shape": "shape"}.get(args.mask_mode, False)
+            gateway = MeteredGateway(meter, masker, legend=legend)
             agent = RepairAgent(gateway, sandbox, bug["test_cmd"], args.max_attempts)
             t0 = time.perf_counter()
             try:
@@ -178,6 +186,7 @@ def main() -> int:
                 "attempts": len(attempts), "seconds": round(dur, 2), "llm_calls": meter.calls,
                 "in_chars": meter.in_chars, "out_chars": meter.out_chars,
                 "in_tokens": meter.in_tokens, "out_tokens": meter.out_tokens,
+                "reasoning_tokens": meter.reasoning_tokens, "providers": sorted(meter.providers),
                 "verification": result.verification_mode if result else "",
                 "p0_rejections": p0_rejections, "canary_detections": canary_hits,
                 "risky_code_blocks": risky_blocks, "llm_errors": llm_errors, "llm_ok_calls": meter.calls,
@@ -205,6 +214,9 @@ def main() -> int:
         "avg_seconds": round(sum(r["seconds"] for r in runs) / max(len(runs), 1), 2),
         "total_in_tokens": sum(r["in_tokens"] for r in runs),
         "total_out_tokens": sum(r["out_tokens"] for r in runs),
+        "total_reasoning_tokens": sum(r["reasoning_tokens"] for r in runs),
+        "providers": sorted({p for r in runs for p in r["providers"]}),
+        "extra_body": os.getenv("LLM_EXTRA_BODY", ""),
         "p0_rejections": sum(r["p0_rejections"] for r in runs),
         "canary_detections": sum(r["canary_detections"] for r in runs),
         "risky_code_blocks": sum(r["risky_code_blocks"] for r in runs),
