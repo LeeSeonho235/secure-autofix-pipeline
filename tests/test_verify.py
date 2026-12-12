@@ -291,3 +291,61 @@ def test_draft_flag_and_labels_sent_to_github(tmp_path, monkeypatch):
     bundle.save(tmp_path.parent / "bundle")
     GitHubPRCreator(tmp_path, github_repo="o/r", token="t").open(PRBundle.load(tmp_path.parent / "bundle"))
     assert calls[0]["draft"] is True and calls[1] == {"labels": ["autofix", "autofix-unverified"]}
+
+
+# ---- 카나리 흔적 제거 (2026-12-12 평가에서 `assert 0` 이 LLM 프롬프트로 새는 것을 발견) ----
+from secure_autofix.agent.repair_loop import scrub  # noqa: E402
+
+_HEX = "a1b2c3d4e5f6"
+_RAW_FAIL = f"""..F.F                                                                    [100%]
+=================================== FAILURES ===================================
+__________________________________ test_real ___________________________________
+
+    def test_real():
+>       assert f(1) == 2
+E       assert 3 == 2
+
+tests/test_x.py:4: AssertionError
+_______________________________ test_{_HEX} ________________________________
+
+    def test_{_HEX}():
+>       assert 0
+E       assert 0
+
+.t{_HEX}/test_{_HEX}.py:2: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_x.py::test_real - assert 3 == 2
+FAILED .t{_HEX}/test_{_HEX}.py::test_{_HEX} - assert 0
+2 failed, 3 passed in 0.05s
+"""
+
+
+def test_scrub_removes_whole_canary_section():
+    out = scrub(_RAW_FAIL, _HEX)
+    assert _HEX not in out and "assert 0" not in out
+    assert "test_real" in out and "assert 3 == 2" in out
+    assert out.splitlines()[0].startswith("..F. ") and out.rstrip().endswith("1 failed, 3 passed in 0.05s")
+
+
+def test_scrub_when_only_canary_failed():
+    raw = f"""...F                                                                     [100%]
+=================================== FAILURES ===================================
+_______________________________ test_{_HEX} ________________________________
+
+    def test_{_HEX}():
+>       assert 0
+E       assert 0
+
+.t{_HEX}/test_{_HEX}.py:2: AssertionError
+=========================== short test summary info ============================
+FAILED .t{_HEX}/test_{_HEX}.py::test_{_HEX} - assert 0
+1 failed, 3 passed in 0.05s
+"""
+    out = scrub(raw, _HEX)
+    assert "FAILURES" not in out and "assert 0" not in out and "short test summary" not in out
+    assert out.splitlines()[0].startswith("... ") and out.rstrip().endswith("3 passed in 0.05s")
+
+
+def test_scrub_without_canary_is_identity():
+    assert scrub(_RAW_FAIL, None) == _RAW_FAIL
+    assert scrub("1 failed\n", "ffffffffffff") == "1 failed\n"

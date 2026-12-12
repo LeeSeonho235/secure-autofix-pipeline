@@ -214,12 +214,62 @@ def describe_llm_error(e: Exception) -> str:
     return _redact_secrets(f"{type(e).__name__} {str(e)[:200]}".strip())
 
 
+_SECTION = re.compile(r"^(_{3,} .+ _{3,}|={3,}.*)$")
+_PROGRESS = re.compile(r"^(.*?)([.FEsxX])(\s+\[\s*\d+%\])$")
+_COUNT = re.compile(r"\b(\d+) (failed|passed)\b")
+
+
 def scrub(output: str, canary: str | None) -> str:
-    """테스트 출력에서 카나리 흔적을 지운다. LLM 프롬프트 · PR 본문 · 로그로 새어 나가지 않게."""
+    """테스트 출력에서 카나리 흔적을 지운다. LLM 프롬프트 · PR 본문 · 로그로 새어 나가지 않게.
+
+    이름(hex)이 들어간 줄만 지우면 실패 본문(`assert 0`)과 개수(`2 failed`)가 남아서, LLM 이 보이지 않는
+    테스트를 의심하게 된다(실제로 2026-12-12 평가에서 확인). 그래서 카나리의 실패 구역 전체를 지우고,
+    진행 표시의 마지막 글자와 요약 개수도 하나 줄인다(카나리는 trylast 로 항상 마지막에 실행된다)."""
     if not canary:
         return output
-    lines = [ln for ln in output.splitlines() if canary not in ln]
-    return "\n".join(lines) + ("\n" if output.endswith("\n") else "")
+    lines = output.splitlines()
+    canary_failed = any(canary in ln and ln.startswith(("FAILED", "ERROR")) for ln in lines)
+    ran = any(canary in ln for ln in lines)
+    out: list[str] = []
+    skip = False
+    for ln in lines:
+        if canary in ln:
+            if _SECTION.match(ln) and not ln.startswith("="):
+                skip = True   # 카나리의 실패 구역 시작
+            continue
+        if skip:
+            if _SECTION.match(ln):
+                skip = False
+            else:
+                continue
+        out.append(ln)
+    # 진행 표시(.FF  [100%])의 마지막 글자 = 카나리
+    for i in range(len(out) - 1, -1, -1):
+        m = _PROGRESS.match(out[i])
+        if m:
+            if ran:
+                out[i] = (m.group(1) + m.group(3)) if m.group(1) else ""
+            break
+    # 마지막 요약 줄의 개수에서 카나리 하나를 뺀다
+    for i in range(len(out) - 1, -1, -1):
+        if _COUNT.search(out[i]):
+            kind = "failed" if canary_failed else "passed"
+
+            def dec(m: re.Match[str], kind: str = kind) -> str:
+                n = int(m.group(1)) - (m.group(2) == kind)
+                return f"{n} {m.group(2)}"
+            out[i] = _COUNT.sub(dec, out[i]).replace("0 failed, ", "")
+            break
+    # 카나리만 실패했으면 비어 버린 FAILURES 머리줄도 지운다
+    cleaned: list[str] = []
+    for i, ln in enumerate(out):
+        if ln.startswith("=") and (" FAILURES " in ln or " short test summary info " in ln):
+            rest = next((x for x in out[i + 1:] if x.strip()), "")
+            if not rest or rest.startswith("=") or _COUNT.search(rest) and not rest.startswith(("FAILED", "ERROR")):
+                continue
+        cleaned.append(ln)
+    text = "\n".join(cleaned)
+    return text + ("\n" if output.endswith("\n") else "")
 
 
 def apply_result(repo: Path, result: RepairResult) -> None:
