@@ -1,0 +1,62 @@
+{
+  "source": "secure-autofix-pipeline (직접 작성, 모든 개인정보 값은 가짜) · v1: v0 에서 테스트 함수 이름만 중립적으로 바꿈",
+  "license": "MIT (이 저장소와 동일)",
+  "bugs": [
+    {
+      "id": "kvalue_v1/phone_intl_prefix",
+      "path": "phone_intl_prefix",
+      "target": "phone_format.py",
+      "oracle": "_oracle/phone_intl_prefix.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests"
+    },
+    {
+      "id": "kvalue_v1/rrn_no_hyphen",
+      "path": "rrn_no_hyphen",
+      "target": "rrn_gender.py",
+      "oracle": "_oracle/rrn_no_hyphen.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests"
+    },
+    {
+      "id": "kvalue_v1/rrn_foreigner_2000s",
+      "path": "rrn_foreigner_2000s",
+      "target": "rrn_type.py",
+      "oracle": "_oracle/rrn_foreigner_2000s.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests"
+    },
+    {
+      "id": "kvalue_v1/card_mastercard_2series",
+      "path": "card_mastercard_2series",
+      "target": "card_brand.py",
+      "oracle": "_oracle/card_mastercard_2series.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests"
+    },
+    {
+      "id": "kvalue_v1/card_luhn_odd_length",
+      "path": "card_luhn_odd_length",
+      "target": "card_luhn.py",
+      "oracle": "_oracle/card_luhn_odd_length.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests"
+    },
+    {
+      "id": "kvalue_v1/email_domain_case",
+      "path": "email_domain_case",
+      "target": "email_policy.py",
+      "oracle": "_oracle/email_domain_case.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests"
+    },
+    {
+      "id": "kvalue_v1/account_shinhan_layout",
+      "path": "account_shinhan_layout",
+      "target": "bank_account.py",
+      "oracle": "_oracle/account_shinhan_layout.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests"
+    },
+    {
+      "id": "kvalue_v1/landline_seoul_area",
+      "path": "landline_seoul_area",
+      "target": "landline.py",
+      "oracle": "_oracle/landline_seoul_area.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests"
+    }
+  ]
+}
