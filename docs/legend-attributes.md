@@ -36,6 +36,9 @@ CARD_1_ab12cd: brand mastercard; 16 digits; shape NNNN NNNN NNNN NNNN; Luhn vali
 - v1 (2026-12-12): 사업자등록번호(BRN) 탐지기를 추가하면서 BRN 속성만 추가했다. 다른 엔티티 속성은 v0 그대로다. 버그셋 v2 실행 전에 커밋한다.
 - v2 (2026-12-12, kvalue_v2 결과를 본 뒤): RRN의 "legacy check digit valid"를 뺐다. 외국인등록번호 검증식이 자료마다 달라(11 기준 / 13 기준) 우리 판정이 대상 코드와 어긋났고, 모델이 없는 규칙을 지어냈다(docs/evaluation.md 4장). **원칙 추가: 유효성 판정은 공개 표준이 하나로 정해진 것(Luhn, 사업자번호 검증 자리, 달력상 날짜)만 넣는다.** kvalue_v2b 실행 전에 커밋한다.
 
+## 속성 빼기 실험 결과 (2026-12-12)
+모양과 길이만 남긴 범례(C6)도 전체 범례와 같은 수준이었다(docs/prereg/2026-12-12-xmodel-ablation.md 결과 B). 의미 속성(등록 종류 · 브랜드 · 유효성)은 효과의 대부분을 만들지 않았고, 한 버그에서는 정답 힌트로, 다른 버그에서는 방해로 작동했다. 기본값을 C6로 바꿀지는 새 버그셋으로 확인한 뒤 정한다. 지금은 `--mask-mode legend_shape`(평가)와 게이트웨이 `legend="shape"`로 쓸 수 있다.
+
 ## 제품에서 쓰는 법
 - `secure-autofix repair`: 기본으로 켜져 있다. 끄려면 `--no-legend`.
 - 프록시: 기본으로 꺼져 있다. `secure-autofix proxy --legend` 또는 환경변수 `PROXY_LEGEND=1`.
