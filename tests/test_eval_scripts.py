@@ -176,29 +176,47 @@ def test_other_errors_are_redacted(monkeypatch):
 
 # ---- 한국형 값 버그 파일럿 (kvalue) ----
 KVALUE = ROOT / "benchmarks/repair/kvalue/manifest.json"
+KVALUE_V1 = ROOT / "benchmarks/repair/kvalue_v1/manifest.json"
 
 
-def test_kvalue_manifest_is_complete():
-    m = json.loads(KVALUE.read_text(encoding="utf-8"))
-    assert len(m["bugs"]) == 8
+@pytest.mark.parametrize("manifest", [KVALUE, KVALUE_V1], ids=["v0", "v1"])
+def test_kvalue_manifest_is_complete(manifest):
+    m = json.loads(manifest.read_text(encoding="utf-8"))
     spec = (KVALUE.parent / "SPEC.md").read_text(encoding="utf-8")
+    assert len(m["bugs"]) == 8 and (manifest.parent / "SPEC.md").is_file()
     for b in m["bugs"]:
-        d = KVALUE.parent / b["path"]
-        assert (d / b["target"]).is_file() and (KVALUE.parent / b["oracle"]).is_file()
+        d = manifest.parent / b["path"]
+        assert (d / b["target"]).is_file() and (manifest.parent / b["oracle"]).is_file()
         assert b["id"].split("/", 1)[1] in spec   # 명세에 빠진 버그가 없어야 한다
 
 
+def test_kvalue_v1_only_renames_tests():
+    """v1 은 테스트 함수 이름만 바꾼다. 코드 · 값 · 정답이 v0 와 같아야 비교가 된다."""
+    import re
+    for f in KVALUE.parent.rglob("*.py"):
+        g = KVALUE_V1.parent / f.relative_to(KVALUE.parent)
+        a, b = f.read_text(encoding="utf-8"), g.read_text(encoding="utf-8")
+        assert re.sub(r"def test_\w+\(", "def T(", a) == re.sub(r"def test_\w+\(", "def T(", b), f
+        if "/tests/" in str(f):
+            assert re.findall(r"def (test_\w+)\(", b) == [f"test_case_{i + 1}" for i in range(a.count("def test_"))]
+
+
+@pytest.mark.parametrize("manifest", [KVALUE, KVALUE_V1], ids=["v0", "v1"])
 @pytest.mark.parametrize("mode", ["none", "token", "legend"])
-def test_kvalue_oracle_all_modes(tmp_path, monkeypatch, mode):
+def test_kvalue_oracle_all_modes(tmp_path, monkeypatch, mode, manifest):
     """하네스 점검: 세 조건 모두 정답 패치가 마스킹 → 복원 → 검증을 통과해야 한다 (LLM 성능 아님)."""
     out = tmp_path / "out"
-    monkeypatch.setattr(sys, "argv", ["eval_repair.py", "--manifest", str(KVALUE), "--k", "1", "--llm", "oracle",
+    monkeypatch.setattr(sys, "argv", ["eval_repair.py", "--manifest", str(manifest), "--k", "1", "--llm", "oracle",
                                       "--sandbox", "local", "--mask-mode", mode, "--out", str(out)])
     assert eval_repair.main() == 0
     s = json.loads((out / "results.json").read_text(encoding="utf-8"))["summary"]
     assert s["pass@1"] == 1.0 and s["structured_verification_runs"] == 8
-    assert s["mask_mode"] == mode and s["suite"] == "kvalue"
-    assert s["leftover_tokens"] == 0 and s["unknown_tokens"] == 0
+    assert s["mask_mode"] == mode and s["suite"] == manifest.parent.name
+    assert s["leftover_tokens"] == 0 and s["leftover_in_patch"] == 0 and s["unknown_tokens"] == 0
+    runs = json.loads((out / "results.json").read_text(encoding="utf-8"))["runs"]
+    assert all(len(r["attempts_detail"]) == r["attempts"] for r in runs)
+    assert "SEARCH" in runs[0]["attempts_detail"][0]["llm_response_masked"]
+    assert "attempts_detail" not in (out / "runs.csv").read_text(encoding="utf-8").splitlines()[0]
 
 
 def test_kvalue_tests_contain_masked_values():
@@ -220,4 +238,20 @@ def test_summarize_labels_kvalue(tmp_path, capsys):
     p.write_text(json.dumps({"summary": s}), encoding="utf-8")
     summarize_eval.main([str(p)])
     out = capsys.readouterr().out
-    assert "kvalue · C5 토큰+범례" in out and "| 2 / 0 |" in out
+    assert "kvalue · C5 토큰+범례" in out and "| 2 (0) / 0 |" in out
+
+
+def test_metered_gateway_splits_leftover_analysis_vs_patch():
+    """모양이 바뀐 토큰이 분석 글에만 있으면 패치 안 카운트는 0 이어야 한다."""
+    from secure_autofix.llm import ScriptedLLM
+    from secure_autofix.masking import Masker, TokenVault
+    v = TokenVault()
+    tok = v.tokenize("RRN", "070815-7000000")  # pii-ok
+    bare = tok[1:-1]
+    resp = f"## ANALYSIS\nsee {bare}\n\n### FILE: a.py\n<<<<<<< SEARCH\nx\n=======\ny\n>>>>>>> REPLACE\n"
+    gw = eval_repair.MeteredGateway(ScriptedLLM([resp, resp.replace("y\n>>>", f"{bare}\n>>>")]), Masker())
+    gw.chat([{"role": "user", "content": "hi"}], vault=v)
+    assert (gw.leftover, gw.leftover_patch) == (1, 0)
+    gw.chat([{"role": "user", "content": "hi"}], vault=v)
+    assert (gw.leftover, gw.leftover_patch) == (3, 1)
+    assert len(gw.raw) == 2 and bare in gw.raw[0]

@@ -53,16 +53,24 @@ def oracle_response(buggy: str, fixed: str, target: str) -> str:
 
 
 class MeteredGateway(SecureGateway):
-    """복원 문제(모양이 바뀐 토큰 · 모르는 토큰) 수를 센다."""
+    """복원 문제(모양이 바뀐 토큰 · 모르는 토큰) 수를 세고, 외부로 나간 그대로의 응답(토큰 상태)을 보관한다.
+    모양이 바뀐 토큰은 분석 글(첫 '### FILE:' 앞)과 패치(그 뒤)로 나눠 센다. 패치 안이면 코드가 깨질 수 있다."""
 
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
-        self.leftover = self.unknown = 0
+        self.leftover = self.unknown = self.leftover_patch = 0
+        self.raw: list[str] = []
 
     def chat(self, *a, **kw):
         resp = super().chat(*a, **kw)
         self.leftover += resp.leftover_tokens
         self.unknown += len(resp.unknown_tokens)
+        if resp.leftover_tokens:
+            cut = resp.text.find("### FILE:")
+            vault = kw.get("vault")
+            if cut >= 0 and vault is not None:
+                self.leftover_patch += Masker.leftover(resp.text[cut:], vault)
+        self.raw.append(resp.raw_response)
         return resp
 
 
@@ -153,6 +161,18 @@ def main() -> int:
             risky_blocks = sum(1 for a in attempts if "조작할 수 있는 코드" in a.error)
             llm_errors = sum(1 for a in attempts if a.error.startswith("LLM 호출 실패"))
             error_samples = sorted({a.error for a in attempts if a.error.startswith("LLM 호출 실패")})
+            # 시도별 기록: LLM 이 보낸 그대로(토큰 상태)의 응답 + 거부 사유. 원래 값으로 복원된 패치는 저장하지 않는다
+            detail, j = [], 0
+            for a in attempts:
+                got = not a.error.startswith(("LLM 호출 실패", "보안 게이트웨이"))
+                raw = gateway.raw[j] if got and j < len(gateway.raw) else ""
+                j += got
+                detail.append({
+                    "attempt": a.number,
+                    "llm_response_masked": raw[:6000],
+                    "verdict": list(a.verdict.reasons) if a.verdict else [],
+                    "error": a.error.split("\n", 1)[0][:300],
+                })
             runs.append({
                 "bug": bug["id"], "run": i, "status": status, "fixed": status == "fixed",
                 "attempts": len(attempts), "seconds": round(dur, 2), "llm_calls": meter.calls,
@@ -162,7 +182,8 @@ def main() -> int:
                 "p0_rejections": p0_rejections, "canary_detections": canary_hits,
                 "risky_code_blocks": risky_blocks, "llm_errors": llm_errors, "llm_ok_calls": meter.calls,
                 "llm_error_samples": error_samples, "error": err,
-                "leftover_tokens": gateway.leftover, "unknown_tokens": gateway.unknown,
+                "leftover_tokens": gateway.leftover, "leftover_in_patch": gateway.leftover_patch,
+                "unknown_tokens": gateway.unknown, "attempts_detail": detail,
             })
             shutil.rmtree(work.parent, ignore_errors=True)
             print(f"{bug['id']:<40} run {i}: {status:<16} attempts={len(attempts)} {dur:.1f}s", flush=True)
@@ -192,6 +213,7 @@ def main() -> int:
         "llm_error_samples": sorted({m for r in runs for m in r["llm_error_samples"]})[:5],
         "run_errors": sum(r["status"] == "error" for r in runs),
         "leftover_tokens": sum(r["leftover_tokens"] for r in runs),
+        "leftover_in_patch": sum(r["leftover_in_patch"] for r in runs),
         "unknown_tokens": sum(r["unknown_tokens"] for r in runs),
         "structured_verification_runs": sum(r["verification"] == "structured" for r in runs),
         "date": time.strftime("%Y-%m-%d"),
@@ -199,7 +221,8 @@ def main() -> int:
     (out_dir / "results.json").write_text(json.dumps({"summary": summary, "runs": runs}, ensure_ascii=False,
                                                      indent=2), encoding="utf-8")
     with (out_dir / "runs.csv").open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(runs[0].keys()) if runs else ["bug"])
+        fields = [k for k in runs[0] if k != "attempts_detail"] if runs else ["bug"]
+        w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
         w.writeheader()
         w.writerows(runs)
     print(json.dumps(summary, ensure_ascii=False, indent=2))
