@@ -1,5 +1,6 @@
 # 실제 LLM 으로 복구 성능 측정 (k 회 × 3조건)
 #   suite=quixbugs : QuixBugs 20개. 조건 base / pii-mask / pii-nomask
+#   suite=quixbugs_c5: QuixBugs 20개 + 가짜 PII 주석. 조건 C0 / C2 / C5 (일반 버그에서 범례가 손해가 없는지, RQ3)
 #   suite=kvalue   : 한국형 값 버그 파일럿 8개. 조건 C0(마스킹 없음) / C2(토큰) / C5(토큰+범례)
 #   suite=kvalue_v1: kvalue 와 같고 테스트 함수 이름만 중립화 (benchmarks/repair/kvalue_v1/SPEC.md)
 #
@@ -24,9 +25,9 @@ on:
         description: "일부 버그만 (쉼표 구분, 비우면 전부)"
         default: ""
       suite:
-        description: "버그셋: quixbugs (일반 버그 20개) | kvalue (한국형 값 버그 파일럿 8개) | kvalue_v1 (테스트 이름 중립화)"
+        description: "버그셋: quixbugs | quixbugs_c5 (일반 버그 20개, C0/C2/C5) | kvalue (값 버그 파일럿 8개) | kvalue_v1 (테스트 이름 중립화)"
         type: choice
-        options: [quixbugs, kvalue, kvalue_v1]
+        options: [quixbugs, quixbugs_c5, kvalue, kvalue_v1]
         default: quixbugs
 
 permissions:
@@ -45,6 +46,8 @@ jobs:
           case "$SUITE" in
             kvalue|kvalue_v1)
               M='{"cond":[{"name":"c0-none","flags":"--mask-mode none"},{"name":"c2-token","flags":"--mask-mode token"},{"name":"c5-legend","flags":"--mask-mode legend"}]}' ;;
+            quixbugs_c5)
+              M='{"cond":[{"name":"c0-none","flags":"--inject-fake-pii --mask-mode none"},{"name":"c2-token","flags":"--inject-fake-pii --mask-mode token"},{"name":"c5-legend","flags":"--inject-fake-pii --mask-mode legend"}]}' ;;
             *)
               M='{"cond":[{"name":"base","flags":""},{"name":"pii-mask","flags":"--inject-fake-pii"},{"name":"pii-nomask","flags":"--inject-fake-pii --mask-mode none"}]}' ;;
           esac
@@ -75,7 +78,7 @@ jobs:
       - run: pip install -e .
       - run: docker build -f docker/sandbox.Dockerfile -t secure-autofix-sandbox:py312 .
       - name: Fetch QuixBugs
-        if: inputs.suite == 'quixbugs'
+        if: startsWith(inputs.suite, 'quixbugs')
         run: python scripts/fetch_quixbugs.py
       - name: Run eval
         env:
