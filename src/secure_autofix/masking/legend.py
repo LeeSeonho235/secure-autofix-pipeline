@@ -146,12 +146,21 @@ def _account(raw: str) -> str:
     return f"shape {_shape(raw)}; {len(d)} digits"
 
 
+def _brn(raw: str) -> str:
+    from .detectors import _brn_ok
+    d = re.sub(r"\D", "", raw)
+    if len(d) != 10:
+        raise ValueError("not a BRN shape")
+    return f"shape {_shape(raw)}; {len(d)} digits; check digit valid: {'yes' if _brn_ok(d) else 'no'}"
+
+
 def _passport(raw: str) -> str:
     return f"shape {_shape(raw, letters=True)}; {len(raw)} chars"
 
 
 _DESCRIBERS = {"PHONE": _phone, "RRN": _rrn, "CARD": _card, "EMAIL": _email,
-               "BANK_ACCOUNT": _account, "PASSPORT": _passport}
+               "BANK_ACCOUNT": _account, "PASSPORT": _passport,
+               "BRN": _brn}
 
 
 def describe(entity: str, value: str) -> str:

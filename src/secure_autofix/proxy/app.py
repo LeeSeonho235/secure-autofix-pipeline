@@ -57,15 +57,18 @@ def _load_keys(api_keys: set[str] | None) -> set[str]:
 def create_app(llm: LLMClient | None = None, masker: Masker | None = None,
                audit_log: str | None = None, api_keys: set[str] | None = None,
                insecure_no_auth: bool | None = None, max_body_bytes: int | None = None,
-               rate_limit_per_minute: int | None = None) -> FastAPI:
+               rate_limit_per_minute: int | None = None, legend: bool | None = None) -> FastAPI:
     llm = llm or OpenAICompatibleClient()
     masker = masker or Masker(default_detectors(use_ner=os.getenv("PROXY_USE_NER") == "1",
                                                 ner_model=os.getenv("PROXY_NER_MODEL")))
-    gateway = SecureGateway(llm, masker, audit_log or os.getenv("PROXY_AUDIT_LOG"))
+    # 범례(구조 정보)는 프록시에서는 기본으로 끈다: 범용 대화에는 수리 이득이 확인되지 않았고 구조 정보도 외부로 나간다
+    use_legend = (os.getenv("PROXY_LEGEND") == "1") if legend is None else legend
+    gateway = SecureGateway(llm, masker, audit_log or os.getenv("PROXY_AUDIT_LOG"), legend=use_legend)
     vaults = VaultStore(ttl_seconds=int(os.getenv("PROXY_SESSION_TTL", "3600")))
     keys = _load_keys(api_keys)
     no_auth = (os.getenv("PROXY_INSECURE_NO_AUTH") == "1") if insecure_no_auth is None else insecure_no_auth
-    app = FastAPI(title="Secure LLM Proxy", version="0.3.0")
+    app = FastAPI(title="Secure LLM Proxy", version="0.5.0")
+    app.state.gateway = gateway
     max_body = int(os.getenv("PROXY_MAX_BODY_BYTES", "1048576")) if max_body_bytes is None else max_body_bytes
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=max_body)
     limiter = RateLimiter(int(os.getenv("PROXY_RATE_LIMIT", "60")) if rate_limit_per_minute is None

@@ -41,7 +41,8 @@ def cmd_proxy(args) -> int:
 
     from .proxy.app import create_app
     llm = build_client(args.llm, **({"responses_file": args.mock_responses} if args.mock_responses else {}))
-    uvicorn.run(create_app(llm=llm, masker=_masker(args), audit_log=args.audit_log),
+    uvicorn.run(create_app(llm=llm, masker=_masker(args), audit_log=args.audit_log,
+                           legend=True if args.legend else None),
                 host=args.host, port=args.port)
     return 0
 
@@ -59,7 +60,8 @@ def cmd_repair(args) -> int:
     llm_kwargs = {"responses_file": args.mock_responses} if args.llm in ("mock", "scripted") else {}
     if args.llm_base_url:
         llm_kwargs["base_url"] = args.llm_base_url
-    gateway = SecureGateway(build_client(args.llm, **llm_kwargs), _masker(args), audit_log=args.audit_log)
+    gateway = SecureGateway(build_client(args.llm, **llm_kwargs), _masker(args), audit_log=args.audit_log,
+                            legend=args.legend)
 
     sbx_kwargs = {"timeout_s": args.timeout}
     if args.sandbox in ("docker", "auto"):
@@ -146,7 +148,7 @@ def cmd_scan(args) -> int:
     return 1 if blocked else 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="secure-autofix")
     ap.add_argument("-v", "--verbose", action="store_true")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -164,6 +166,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--port", type=int, default=8080)
     p.add_argument("--llm", default=os.getenv("LLM_PROVIDER", "openai"))
     p.add_argument("--mock-responses", default=None)
+    p.add_argument("--legend", action="store_true",
+                   help="토큰 범례(개인정보가 아닌 구조 정보)를 붙임. 환경변수 PROXY_LEGEND=1 과 같음")
     masking_opts(p)
     p.set_defaults(func=cmd_proxy)
 
@@ -189,6 +193,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--test-cmd", required=True)
     p.add_argument("--failure-log", default=None, help="CI 실패 로그 파일 (없으면 샌드박스에서 직접 재현)")
     p.add_argument("--max-attempts", type=int, default=3)
+    p.add_argument("--legend", action=argparse.BooleanOptionalAction, default=True,
+                   help="토큰 범례(형식 · 유효성 같은 구조 정보)를 프롬프트 맨 위에 붙임 (기본 켬, docs/evaluation.md 3장)")
     p.add_argument("--llm", default=os.getenv("LLM_PROVIDER", "openai"),
                    choices=["openai", "openai-compatible", "vllm", "ollama", "anthropic", "mock"])
     p.add_argument("--llm-base-url", default=None, help="예: 사내 보안 프록시 http://proxy:8080/v1")
@@ -217,8 +223,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--output", default=None, help="결과 JSON 저장 경로")
     masking_opts(p)
     p.set_defaults(func=cmd_repair)
+    return ap
 
-    args = ap.parse_args(argv)
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     return args.func(args)
