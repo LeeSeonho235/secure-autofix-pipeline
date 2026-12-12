@@ -39,6 +39,7 @@ from pathlib import Path
 SDIST_SHA256 = "e95fcfa858a703d4a40130cb3eaac133c60d8808a7f3c98efeedac968c2479b9"   # python-stdnum 2.2
 SEED = 20261212
 PER_MODULE = 8
+HOLDOUT_SEED = 20261213   # --holdout: v2 에 뽑히지 않은 변이에서 새로 뽑는다 (v2 결과를 본 뒤 추가, kvalue_v2b)
 SUBJECTS = {  # 대상 모듈 → (import 경로, 추가 doctest 파일)
     "stdnum/kr/rrn.py": ("stdnum.kr.rrn", "rrn", "tests/test_kr_rrn.doctest"),
     "stdnum/kr/brn.py": ("stdnum.kr.brn", "brn", "tests/test_kr_brn.doctest"),
@@ -212,8 +213,12 @@ def is_value_dependent(test_text: str, failing: set[str]) -> bool:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", default=None, help="압축을 푼 python-stdnum-2.2 폴더 (없으면 pip 로 받음)")
-    ap.add_argument("--out", default="benchmarks/repair/kvalue_v2")
+    ap.add_argument("--out", default=None)
+    ap.add_argument("--holdout", action="store_true",
+                    help="v2 와 같은 후보에서 v2 에 뽑히지 않은 것만, HOLDOUT_SEED 로 뽑아 kvalue_v2b 를 만든다")
     args = ap.parse_args()
+    suite = "kvalue_v2b" if args.holdout else "kvalue_v2"
+    args.out = args.out or f"benchmarks/repair/{suite}"
 
     tmp = Path(tempfile.mkdtemp())
     src = Path(args.source) if args.source else fetch_source(tmp)
@@ -224,6 +229,8 @@ def main() -> int:
 
     report: dict = {"source": "python-stdnum 2.2", "sdist_sha256": SDIST_SHA256, "seed": SEED,
                     "per_module": PER_MODULE, "modules": {}}
+    if args.holdout:
+        report["holdout_seed"] = HOLDOUT_SEED
     bugs = []
     for rel, (modname, alias, extra) in SUBJECTS.items():
         original = (src / rel).read_text(encoding="utf-8")
@@ -260,13 +267,17 @@ def main() -> int:
         uniq = sorted(groups.values())
         stats["d_unique"] = len(uniq)
         picked = sorted(random.Random(SEED).sample(uniq, min(PER_MODULE, len(uniq))))
+        if args.holdout:
+            rest = [u for u in uniq if u not in picked]
+            picked = sorted(random.Random(HOLDOUT_SEED).sample(rest, min(PER_MODULE, len(rest))))
+            stats["holdout_pool"] = len(rest)
         stats["e_sampled"] = len(picked)
         report["modules"][rel] = stats
         for idx, desc, text in picked:
             bid = f"{alias}_m{idx:03d}"
             make_repo(out / bid, src, test_file, test_text, (rel, text))
             (out / "_oracle" / f"{bid}.py").write_text(original, encoding="utf-8")
-            bugs.append({"id": f"kvalue_v2/{bid}", "path": bid, "target": rel, "oracle": f"_oracle/{bid}.py",
+            bugs.append({"id": f"{suite}/{bid}", "path": bid, "target": rel, "oracle": f"_oracle/{bid}.py",
                          "test_cmd": TEST_CMD, "mutation": desc})
     (out / "manifest.json").write_text(json.dumps(
         {"source": "python-stdnum 2.2 (https://pypi.org/project/python-stdnum/2.2/) 기계적 변이",

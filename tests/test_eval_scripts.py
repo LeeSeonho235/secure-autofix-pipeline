@@ -301,3 +301,15 @@ def test_build_v2_helpers():
                                "stdnum.kr.brn", "brn")
     assert "def test_case_1():\n    assert brn.validate('1') == '1'" in tests
     assert "pytest.raises(InvalidFormat)" in tests and "comment" not in tests
+
+
+KVALUE_V2B = ROOT / "benchmarks/repair/kvalue_v2b/manifest.json"
+
+
+def test_kvalue_v2b_is_disjoint_from_v2():
+    v2 = {b["path"] for b in json.loads(KVALUE_V2.read_text(encoding="utf-8"))["bugs"]}
+    v2b = json.loads(KVALUE_V2B.read_text(encoding="utf-8"))["bugs"]
+    assert len(v2b) == 11 and not v2 & {b["path"] for b in v2b}
+    for b in v2b:
+        assert (KVALUE_V2B.parent / b["path"] / b["target"]).is_file() and b["id"].startswith("kvalue_v2b/")
+        assert b["id"].split("/", 1)[1] in (KVALUE_V2B.parent / "SPEC.md").read_text(encoding="utf-8")

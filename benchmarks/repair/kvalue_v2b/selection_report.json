@@ -1,0 +1,39 @@
+{
+  "source": "python-stdnum 2.2",
+  "sdist_sha256": "e95fcfa858a703d4a40130cb3eaac133c60d8808a7f3c98efeedac968c2479b9",
+  "seed": 20261212,
+  "per_module": 8,
+  "modules": {
+    "stdnum/kr/rrn.py": {
+      "tests": 42,
+      "mutants": 90,
+      "a_imports_and_runs": 90,
+      "b_partial_fail": 74,
+      "c_value_dependent": 62,
+      "d_unique": 45,
+      "e_sampled": 8,
+      "holdout_pool": 37
+    },
+    "stdnum/kr/brn.py": {
+      "tests": 249,
+      "mutants": 34,
+      "a_imports_and_runs": 34,
+      "b_partial_fail": 33,
+      "c_value_dependent": 16,
+      "d_unique": 8,
+      "e_sampled": 0,
+      "holdout_pool": 0
+    },
+    "stdnum/luhn.py": {
+      "tests": 18,
+      "mutants": 52,
+      "a_imports_and_runs": 52,
+      "b_partial_fail": 42,
+      "c_value_dependent": 30,
+      "d_unique": 11,
+      "e_sampled": 3,
+      "holdout_pool": 3
+    }
+  },
+  "holdout_seed": 20261213
+}
