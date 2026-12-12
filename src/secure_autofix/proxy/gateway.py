@@ -15,6 +15,8 @@ from pathlib import Path
 
 from ..llm import LLMClient, Messages
 from ..masking import Masker, TokenVault
+from ..masking.legend import build_legend
+from ..masking.masker import TOKEN_RE
 
 log = logging.getLogger("secure_autofix.gateway")
 
@@ -46,8 +48,11 @@ class AuditLogger:
 
 class SecureGateway:
     def __init__(self, llm: LLMClient, masker: Masker | None = None,
-                 audit_log: str | Path | None = None, block_on_unmasked: bool = True):
+                 audit_log: str | Path | None = None, block_on_unmasked: bool = True,
+                 legend: bool = False):
         self.llm = llm
+        # C5: 토큰은 그대로 두고 첫 user 메시지 맨 위에 토큰 범례(구조 정보)를 붙인다 (docs/legend-attributes.md)
+        self.legend = legend
         self.masker = masker or Masker()
         self.audit = AuditLogger(audit_log)
         self.block_on_unmasked = block_on_unmasked
@@ -60,7 +65,21 @@ class SecureGateway:
             for k, v in res.counts.items():
                 counts[k] = counts.get(k, 0) + v
             masked.append({**m, "content": res.text})
+        if self.legend:
+            masked = self._add_legend(masked, vault)
         return masked, counts
+
+    @staticmethod
+    def _add_legend(masked: Messages, vault: TokenVault) -> Messages:
+        """마스킹이 끝난 뒤 실제로 나온 토큰만으로 범례를 만든다. 범례는 다시 마스킹하지 않는다."""
+        found = [t.group(0) for m in masked for t in TOKEN_RE.finditer(m["content"])]
+        legend = build_legend(vault, found)
+        if not legend:
+            return masked
+        idx = next((i for i, m in enumerate(masked) if m.get("role") == "user"), 0)
+        out = list(masked)
+        out[idx] = {**out[idx], "content": legend + "\n\n" + out[idx]["content"]}
+        return out
 
     def _assert_no_leak(self, masked: Messages, vault: TokenVault) -> None:
         """이중 안전장치: 마스킹된 메시지에 vault 의 원본 값이 남아 있으면 전송을 막는다."""

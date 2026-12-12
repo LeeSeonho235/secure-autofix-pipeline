@@ -172,3 +172,52 @@ def test_other_errors_are_redacted(monkeypatch):
     msg = describe_llm_error(httpx.HTTPStatusError("x", request=req, response=resp))
     assert "my-very-secret" not in msg and "abc.def" not in msg and msg.startswith("HTTP 401")
     assert "sk-proj-zzzz" not in describe_llm_error(httpx.ConnectError("failed sk-proj-zzzzzzzzzzzz"))
+
+
+# ---- 한국형 값 버그 파일럿 (kvalue) ----
+KVALUE = ROOT / "benchmarks/repair/kvalue/manifest.json"
+
+
+def test_kvalue_manifest_is_complete():
+    m = json.loads(KVALUE.read_text(encoding="utf-8"))
+    assert len(m["bugs"]) == 8
+    spec = (KVALUE.parent / "SPEC.md").read_text(encoding="utf-8")
+    for b in m["bugs"]:
+        d = KVALUE.parent / b["path"]
+        assert (d / b["target"]).is_file() and (KVALUE.parent / b["oracle"]).is_file()
+        assert b["id"].split("/", 1)[1] in spec   # 명세에 빠진 버그가 없어야 한다
+
+
+@pytest.mark.parametrize("mode", ["none", "token", "legend"])
+def test_kvalue_oracle_all_modes(tmp_path, monkeypatch, mode):
+    """하네스 점검: 세 조건 모두 정답 패치가 마스킹 → 복원 → 검증을 통과해야 한다 (LLM 성능 아님)."""
+    out = tmp_path / "out"
+    monkeypatch.setattr(sys, "argv", ["eval_repair.py", "--manifest", str(KVALUE), "--k", "1", "--llm", "oracle",
+                                      "--sandbox", "local", "--mask-mode", mode, "--out", str(out)])
+    assert eval_repair.main() == 0
+    s = json.loads((out / "results.json").read_text(encoding="utf-8"))["summary"]
+    assert s["pass@1"] == 1.0 and s["structured_verification_runs"] == 8
+    assert s["mask_mode"] == mode and s["suite"] == "kvalue"
+    assert s["leftover_tokens"] == 0 and s["unknown_tokens"] == 0
+
+
+def test_kvalue_tests_contain_masked_values():
+    """C0 과 C2 의 차이가 '값을 가렸기 때문' 이 되려면, 각 버그의 테스트 값이 실제로 탐지돼야 한다."""
+    from secure_autofix.masking import Masker, TokenVault
+    m = json.loads(KVALUE.read_text(encoding="utf-8"))
+    for b in m["bugs"]:
+        test = next((KVALUE.parent / b["path"] / "tests").glob("test_*.py")).read_text(encoding="utf-8")
+        assert Masker().mask(test, TokenVault()).spans, b["id"]
+
+
+def test_summarize_labels_kvalue(tmp_path, capsys):
+    import summarize_eval
+    s = {"date": "2026-12-12", "model": "m", "suite": "kvalue", "mask_mode": "legend", "bugs": 8, "k": 3,
+         "pass@1": 0.5, "pass@3": 0.75, "avg_attempts_when_fixed": 1.2, "avg_seconds": 9.0,
+         "total_in_tokens": 1, "total_out_tokens": 1, "p0_rejections": 0, "structured_verification_runs": 24,
+         "runs": 24, "leftover_tokens": 2, "unknown_tokens": 0}
+    p = tmp_path / "results.json"
+    p.write_text(json.dumps({"summary": s}), encoding="utf-8")
+    summarize_eval.main([str(p)])
+    out = capsys.readouterr().out
+    assert "kvalue · C5 토큰+범례" in out and "| 2 / 0 |" in out
