@@ -1,6 +1,7 @@
 # 실제 LLM 으로 복구 성능 측정 (k 회 × 3조건)
 #   suite=quixbugs : QuixBugs 20개. 조건 base / pii-mask / pii-nomask
 #   suite=kvalue   : 한국형 값 버그 파일럿 8개. 조건 C0(마스킹 없음) / C2(토큰) / C5(토큰+범례)
+#   suite=kvalue_v1: kvalue 와 같고 테스트 함수 이름만 중립화 (benchmarks/repair/kvalue_v1/SPEC.md)
 #
 # 준비: Settings → Secrets and variables → Actions → New repository secret
 #        이름 OPENROUTER_API_KEY, 값 = OpenRouter 키 (sk-or-...)
@@ -23,9 +24,9 @@ on:
         description: "일부 버그만 (쉼표 구분, 비우면 전부)"
         default: ""
       suite:
-        description: "버그셋: quixbugs (일반 버그 20개) | kvalue (한국형 값 버그 파일럿 8개)"
+        description: "버그셋: quixbugs (일반 버그 20개) | kvalue (한국형 값 버그 파일럿 8개) | kvalue_v1 (테스트 이름 중립화)"
         type: choice
-        options: [quixbugs, kvalue]
+        options: [quixbugs, kvalue, kvalue_v1]
         default: quixbugs
 
 permissions:
@@ -42,7 +43,7 @@ jobs:
           SUITE: ${{ inputs.suite }}
         run: |
           case "$SUITE" in
-            kvalue)
+            kvalue|kvalue_v1)
               M='{"cond":[{"name":"c0-none","flags":"--mask-mode none"},{"name":"c2-token","flags":"--mask-mode token"},{"name":"c5-legend","flags":"--mask-mode legend"}]}' ;;
             *)
               M='{"cond":[{"name":"base","flags":""},{"name":"pii-mask","flags":"--inject-fake-pii"},{"name":"pii-nomask","flags":"--inject-fake-pii --mask-mode none"}]}' ;;
@@ -74,7 +75,7 @@ jobs:
       - run: pip install -e .
       - run: docker build -f docker/sandbox.Dockerfile -t secure-autofix-sandbox:py312 .
       - name: Fetch QuixBugs
-        if: inputs.suite != 'kvalue'
+        if: inputs.suite == 'quixbugs'
         run: python scripts/fetch_quixbugs.py
       - name: Run eval
         env:
@@ -95,8 +96,10 @@ jobs:
           PY
           # COND_FLAGS 는 고정된 matrix 값이라 일부러 따옴표 없이 펼친다
           # shellcheck disable=SC2086
-          if [ "$SUITE" = "kvalue" ]; then MANIFEST=benchmarks/repair/kvalue/manifest.json
-          else MANIFEST=benchmarks/repair/quixbugs/manifest.json; fi
+          case "$SUITE" in
+            kvalue|kvalue_v1) MANIFEST="benchmarks/repair/$SUITE/manifest.json" ;;
+            *) MANIFEST=benchmarks/repair/quixbugs/manifest.json ;;
+          esac
           python scripts/eval_repair.py --manifest "$MANIFEST" \
             --k "$EVAL_K" --llm openai --llm-base-url "$LLM_BASE_URL" \
             --sandbox docker --timeout 120 $COND_FLAGS ${EVAL_ONLY:+--only "$EVAL_ONLY"} \
