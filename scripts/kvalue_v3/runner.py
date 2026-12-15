@@ -18,8 +18,9 @@ from secure_autofix.agent.verify import parse_junit, split_canary
 from secure_autofix.masking import TokenVault
 
 from .hidden import grade
+from .openrouter import MODEL, RATES, Router, pinned
 from .records import Row, checked, cost, exposure, request_counts, successes, totals
-from .telemetry import CountedGateway, UncertainDispatch
+from .telemetry import CountedGateway, PreDispatchStop, UncertainDispatch
 
 
 def catalog():
@@ -49,7 +50,7 @@ def make_row(job, gateway, *, status, kind, attempts=0, verification="not_run",
     experiment_id, model = {
         "dry_run": ("v3-dry-v1", "offline"),
         "synthetic": ("v3-synthetic-v1", "synthetic"),
-        "model": ("v3-model-v1", "anthropic/claude-haiku-5.5"),
+        "model": ("v3-model-v1", MODEL),
     }[kind]
     public = "passed" if final else "unverified" if status == "infra_error" else "failed"
     row = Row(
@@ -60,7 +61,8 @@ def make_row(job, gateway, *, status, kind, attempts=0, verification="not_run",
         first_attempt_success=None if preview else first, final_success=None if preview else final,
         hidden_test_success={"passed": True, "failed": False}.get(hidden),
         public_pass_hidden_fail=None if preview else final and hidden == "failed",
-        repair_attempts=attempts, execution_time=seconds, token_usage=tokens, cost=cost(tokens, rates),
+        repair_attempts=attempts, execution_time=seconds, token_usage=tokens,
+        cost=cost(tokens, rates, gateway.requests),
         exposure_metrics=exposure(gateway.requests), masking_metrics=gateway.counts(),
         requests=gateway.requests, **request_counts(gateway.requests),
     )
@@ -111,9 +113,9 @@ def evaluate(job, sandbox, client, *, kind="synthetic", rates=None):
     """Use an injected client. The command-line verification only supplies synthetic controls."""
     require(kind in ("synthetic", "model") and client is not None and job["max_attempts"] == 3,
             "Invalid evaluation configuration")
-    if kind == "model":
-        require(sandbox.timeout_s == 120 and getattr(client, "model", None)
-                == job["model"] == "anthropic/claude-haiku-5.5" and not getattr(client, "extra_body", None),
+    if kind == "model" or isinstance(client, Router):
+        require(sandbox.timeout_s == 120 and pinned(client) and job["model"] == MODEL
+                and client.synthetic == (kind == "synthetic") and rates == RATES,
                 "Model configuration mismatch")
     bid = job["bug_id"]
     record, files = public_files(bid)
@@ -150,7 +152,7 @@ def evaluate(job, sandbox, client, *, kind="synthetic", rates=None):
                     "Invalid public patch")
         elif status not in ("failed", "blocked"):
             status = "infra_error"
-    except UncertainDispatch:
+    except (UncertainDispatch, PreDispatchStop):
         status, attempts = "infra_error", len(gateway.requests)
         verification = "structured" if checks.started else "not_run"
         seconds = time.monotonic() - start

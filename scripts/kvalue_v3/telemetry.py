@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import math
 import re
+from decimal import Decimal
 from urllib.parse import quote
 
 from validate_kvalue_v3 import labels
@@ -22,6 +24,21 @@ EMPTY = Tokens(input_tokens=None, output_tokens=None, reasoning_tokens=None)
 
 class UncertainDispatch(RuntimeError):
     """Stop the current v3 repair. The provider may already have billed this request."""
+
+
+class PreDispatchStop(RuntimeError):
+    """A local limit stopped dispatch. Do not count a request or an exposure."""
+
+
+def reported_cost(info) -> float | None:
+    value = info.get("cost") if isinstance(info, dict) else None
+    if type(value) not in (float, int, Decimal):
+        return None
+    try:
+        amount = float(value)
+    except (OverflowError, ValueError):
+        return None
+    return amount if math.isfinite(amount) and amount >= 0 else None
 
 
 def usage(client) -> Tokens:
@@ -75,9 +92,10 @@ class CounterClient:
         self.requests: list[Request] = []
         self.providers: set[str | None] = set()
 
-    def _record(self, outcome, exposure, tokens=EMPTY):
+    def _record(self, outcome, exposure, tokens=EMPTY, actual=None, uncertain=False):
         self.requests.append(Request(attempt=len(self.requests) + 1, outcome=outcome,
-                                     exposure_metrics=exposure, token_usage=tokens))
+                                     exposure_metrics=exposure, token_usage=tokens,
+                                     actual_cost=actual, billing_uncertain=uncertain))
 
     def blocked(self):
         self._record("gateway_block", Exposure(**{k: int(k == "gateway_blocks")
@@ -91,18 +109,25 @@ class CounterClient:
         previous = getattr(self.client, "last_usage", None)
         try:
             output = self.client.complete(messages, **kwargs)
-            if not isinstance(output, str) or not output.strip():
-                raise ValueError("missing_text")
+        except PreDispatchStop:
+            raise
         except Exception:
-            self._record("call_error", exposure)
-            # Do not let RepairAgent's recoverable ValueError path send another request.
-            raise UncertainDispatch("call_error") from None
+            output = None
         # Never charge a second request using stale counters from a previous response.
         current = getattr(self.client, "last_usage", None)
+        fresh = current is not previous
+        valid = isinstance(output, str) and bool(output.strip())
+        uncertain = not valid or getattr(self.client, "last_uncertain", False) is True
         provider = getattr(self.client, "last_provider", None)
-        self.providers.add("p-" + hashlib.sha256(provider.encode()).hexdigest()[:16]
-                           if isinstance(provider, str) and provider else None)
-        self._record("returned", exposure, EMPTY if current is previous else usage(self.client))
+        if valid or provider:
+            self.providers.add("p-" + hashlib.sha256(provider.encode()).hexdigest()[:16]
+                               if isinstance(provider, str) and provider else None)
+        self._record("returned" if valid else "call_error", exposure,
+                     usage(self.client) if fresh else EMPTY,
+                     reported_cost(current) if fresh else None, uncertain)
+        if uncertain:
+            # Never enter RepairAgent's recoverable ValueError path after a billing incident.
+            raise UncertainDispatch("unconfirmed_billing" if valid else "call_error")
         return output
 
 

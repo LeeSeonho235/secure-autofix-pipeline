@@ -20,6 +20,19 @@
             }
           ],
           "title": "Estimated Cost"
+        },
+        "actual_cost": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actual Cost"
         }
       },
       "required": [
@@ -137,6 +150,31 @@
         },
         "token_usage": {
           "$ref": "#/$defs/Tokens"
+        },
+        "actual_cost": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actual Cost"
+        },
+        "billing_uncertain": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Billing Uncertain"
         }
       },
       "required": [

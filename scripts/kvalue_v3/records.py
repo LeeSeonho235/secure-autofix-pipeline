@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from statistics import fmean
 from typing import Annotated, Literal
 
@@ -58,14 +59,22 @@ class Request(Aggregate):
     outcome: Literal["returned", "call_error", "gateway_block", "preview"]
     exposure_metrics: Exposure
     token_usage: Tokens
+    actual_cost: Amount | None = None
+    billing_uncertain: bool | None = None  # Absent from phase 2/3 records.
 
     @model_validator(mode="after")
     def valid_request(self):
         counts = self.exposure_metrics
         if counts.gateway_blocks != int(self.outcome == "gateway_block"):
             raise ValueError("Invalid block count")
-        if self.outcome != "returned" and any(v is not None for v in self.token_usage.model_dump().values()):
-            raise ValueError("Unavailable usage must remain null")
+        # A rejected response can still contain usage and a reported charge.
+        if self.outcome in ("preview", "gateway_block") and (
+            self.actual_cost is not None or self.billing_uncertain
+            or any(v is not None for v in self.token_usage.model_dump().values())
+        ):
+            raise ValueError("An unsent request cannot have usage or billing")
+        if self.outcome == "call_error" and self.billing_uncertain is False:
+            raise ValueError("Call errors require reconciliation")
         if self.outcome == "gateway_block" and sum(counts.model_dump().values()) != 1:
             raise ValueError("Blocked request was not sent")
         return self
@@ -74,13 +83,15 @@ class Request(Aggregate):
 class Cost(Aggregate):
     currency: Literal["USD"]
     estimated_cost: Amount | None
+    actual_cost: Amount | None = None
 
 
 def request_counts(requests: list[Request]) -> dict[str, int]:
     returned = sum(r.outcome == "returned" for r in requests)
     errors = sum(r.outcome == "call_error" for r in requests)
+    uncertain = sum(r.outcome == "call_error" or bool(r.billing_uncertain) for r in requests)
     return {"api_requests": returned + errors, "valid_responses": returned,
-            "uncertain_requests": errors}
+            "uncertain_requests": uncertain}
 
 
 class Row(Aggregate):
@@ -128,6 +139,8 @@ class Row(Aggregate):
             raise ValueError("Uncertain request cannot be scored")
         if self.token_usage != totals(self.requests) or self.exposure_metrics != exposure(self.requests):
             raise ValueError("Inconsistent counter totals")
+        if self.cost.actual_cost != actual_total(self.requests):
+            raise ValueError("Inconsistent reported cost")
         if self.cost.estimated_cost is not None and None in (
             self.token_usage.input_tokens, self.token_usage.output_tokens
         ):
@@ -191,11 +204,21 @@ def exposure(requests: list[Request]) -> Exposure:
                        for k in Exposure.model_fields})
 
 
-def cost(tokens: Tokens, rates: tuple[float, float] | None) -> Cost:
+def money_total(values):
+    if not values or None in values:
+        return None
+    return float(sum(Decimal(str(v)) for v in values))
+
+
+def actual_total(requests: list[Request]) -> float | None:
+    return money_total([r.actual_cost for r in requests if r.outcome in ("returned", "call_error")])
+
+
+def cost(tokens: Tokens, rates: tuple[float, float] | None, requests: list[Request] | None = None) -> Cost:
     amount = None
     if rates is not None and tokens.input_tokens is not None and tokens.output_tokens is not None:
         amount = (rates[0] * tokens.input_tokens + rates[1] * tokens.output_tokens) / 1_000_000
-    return Cost(currency="USD", estimated_cost=amount)
+    return Cost(currency="USD", estimated_cost=amount, actual_cost=actual_total(requests or []))
 
 
 def checked(data: dict) -> dict:
@@ -213,7 +236,7 @@ def checked(data: dict) -> dict:
                             hidden_test_result="not_run", hidden_test_success=None,
                             first_attempt_success=False, final_success=False,
                             public_pass_hidden_fail=False)
-        return Row.model_validate(data).model_dump(mode="json")
+        return Row.model_validate(data).model_dump(mode="json", exclude_unset=True)
     except (ValueError, TypeError, KeyError):
         raise ValueError("Invalid v3 result") from None
 
@@ -221,17 +244,17 @@ def checked(data: dict) -> dict:
 def resources(rows: list[dict]) -> dict:
     """RQ4, within a condition. Missing values never become zero."""
     metrics = {k: [] for k in ("repair_attempts", "api_requests", "valid_responses",
-                                "uncertain_requests", "execution_time", "estimated_cost",
+                                "uncertain_requests", "execution_time", "estimated_cost", "actual_cost",
                                 *Tokens.model_fields, *Masking.model_fields, *Exposure.model_fields)}
     for data in rows:
         row = checked(data)
         values = {**row, **row["cost"], **row["token_usage"], **row["masking_metrics"],
                   **row["exposure_metrics"]}
         for key, column in metrics.items():
-            column.append(values[key])
+            column.append(values.get(key))  # Older rows have no actual_cost.
     result = {}
     for key, column in metrics.items():
-        total = complete_sum(column)
+        total = money_total(column) if key in ("actual_cost", "estimated_cost") else complete_sum(column)
         result[key] = {"observed": len(column) - column.count(None), "total": total,
                        "mean": fmean(column) if total is not None else None}
     return result

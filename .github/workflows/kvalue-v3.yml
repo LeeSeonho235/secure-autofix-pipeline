@@ -21,27 +21,36 @@ name: kvalue v3 Docker verification
 permissions:
   contents: read
 
+concurrency:
+  group: kvalue-v3-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   verify:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       PYTHONDONTWRITEBYTECODE: "1"
       PIP_DISABLE_PIP_VERSION_CHECK: "1"
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+      - &python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.12.14"
-      - name: Install locked verification dependencies
+      - &install
+        name: Install locked verification dependencies
         run: |
           python -m venv "$RUNNER_TEMP/v3"
           "$RUNNER_TEMP/v3/bin/python" -m pip install --require-hashes --only-binary=:all: -r docker/v3-host.lock
           "$RUNNER_TEMP/v3/bin/python" -m pip check
           echo "$RUNNER_TEMP/v3/bin" >> "$GITHUB_PATH"
-      - name: Build the isolated pytest image
+      - &build
+        name: Build the isolated pytest image
         run: docker build --platform linux/amd64 -f docker/v3.Dockerfile -t secure-autofix-sandbox:py312 docker
       - name: Verify 28 oracle repairs in Docker
         env:
@@ -61,5 +70,93 @@ jobs:
         with:
           name: kvalue-v3-verification
           path: eval_out/v3/summary.json
+          if-no-files-found: error
+          retention-days: 14
+
+  checkpoint:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env: &mock
+      PYTHONPATH: src
+      PYTHONDONTWRITEBYTECODE: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    outputs:
+      digest: ${{ steps.freeze.outputs.digest }}
+      host: ${{ steps.freeze.outputs.host }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - *checkout
+      - *python
+      - *install
+      - name: Test mock transport, scoring, crash recovery and budgets
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python -m pip install --require-hashes --only-binary=:all: -r docker/v3-tests.lock
+          python -m pytest tests/test_v3_{cost,ledger,router,simulation,live}.py -k 'not transfer_and_replay'
+      - name: Start a synthetic experiment and pause after 17 slots
+        id: freeze
+        run: |
+          python scripts/run_kvalue_v3.py new --simulate --limit 17 --state eval_out/v3/state.sqlite --out eval_out/v3/first.json
+          sha256sum eval_out/v3/state.sqlite
+          echo "digest=$(sha256sum eval_out/v3/state.sqlite | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "host=$(sha256sum /proc/sys/kernel/random/boot_id | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        id: upload
+        with:
+          name: synthetic-checkpoint-${{ github.run_attempt }}
+          path: eval_out/v3/state.sqlite
+          if-no-files-found: error
+          retention-days: 1
+
+  resume:
+    needs: checkpoint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env: *mock
+    steps:
+      - *checkout
+      - *python
+      - *install
+      - name: Ensure a fresh runner cannot resume without the database
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -e eval_out/v3/state.sqlite
+          if python scripts/run_kvalue_v3.py resume --simulate --state eval_out/v3/state.sqlite --out eval_out/v3/absent.json; then exit 1; fi
+          test ! -e eval_out/v3/state.sqlite
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          artifact-ids: ${{ needs.checkpoint.outputs.artifact }}
+          path: eval_out/v3
+          merge-multiple: true
+      - name: Verify checkpoint bytes and resume on a different host
+        env:
+          CHECKPOINT_SHA256: ${{ needs.checkpoint.outputs.digest }}
+          FIRST_HOST: ${{ needs.checkpoint.outputs.host }}
+        run: |
+          second="$(sha256sum /proc/sys/kernel/random/boot_id | cut -d' ' -f1)"
+          test "$FIRST_HOST" != "$second"
+          echo "SECOND_HOST=$second" >> "$GITHUB_ENV"
+          echo "$CHECKPOINT_SHA256  eval_out/v3/state.sqlite" | sha256sum --check
+          python scripts/run_kvalue_v3.py resume --simulate --restore-sha256 "$CHECKPOINT_SHA256" --state eval_out/v3/state.sqlite --out eval_out/v3/resumed.json
+          python scripts/run_kvalue_v3.py resume --simulate --state eval_out/v3/state.sqlite --out eval_out/v3/replay.json
+          cmp eval_out/v3/resumed.rows.json eval_out/v3/replay.rows.json
+      - *build
+      - name: Grade first success, retry and hidden failure in Docker
+        run: |
+          python scripts/run_kvalue_v3.py new --simulate --docker --limit 3 --state eval_out/v3/controls.sqlite --out eval_out/v3/docker.json
+      - name: Check all counts and export synthetic aggregates
+        env:
+          CHECKPOINT_SHA256: ${{ needs.checkpoint.outputs.digest }}
+          FIRST_HOST: ${{ needs.checkpoint.outputs.host }}
+        run: |
+          export IMAGE_ID="$(docker image inspect --format '{{.Id}}' secure-autofix-sandbox:py312)"
+          echo "$IMAGE_ID"
+          python docker/v3_phase4.py
+          sha256sum eval_out/v3/phase4.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: kvalue-v3-phase4-${{ github.run_attempt }}
+          path: eval_out/v3/phase4.json
           if-no-files-found: error
           retention-days: 14

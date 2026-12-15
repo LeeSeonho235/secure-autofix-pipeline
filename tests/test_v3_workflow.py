@@ -52,7 +52,9 @@ def test_verification_push_scope_and_manual_dispatch():
 
 def test_docker_only_with_pinned_actions():
     assert CONFIG["permissions"] == {"contents": "read"}
-    assert set(CONFIG["jobs"]) == {"verify"} and JOB["runs-on"] == "ubuntu-24.04"
+    assert set(CONFIG["jobs"]) == {"verify", "checkpoint", "resume"}
+    assert JOB["if"] == "github.event_name == 'workflow_dispatch'"
+    assert JOB["runs-on"] == "ubuntu-24.04"
     uses = [step for step in STEPS if "uses" in step]
     assert [step["uses"].split("@")[0] for step in uses] == [
         "actions/checkout", "actions/setup-python", "actions/upload-artifact",
@@ -63,13 +65,32 @@ def test_docker_only_with_pinned_actions():
     assert uses[2]["with"]["path"] == "eval_out/v3/summary.json"
     assert uses[2]["with"]["if-no-files-found"] == "error"
     for term in ("secrets", "api_key", "openrouter", "eval.yml", "eval_repair.py", "--llm",
-                 "curl ", "wget ", "github.event", "--runner process"):
+                 "curl ", "wget ", "github.event.", "--runner process", "--live"):
         assert term not in WORKFLOW.lower()
     assert "docker image inspect" in COMMANDS and "python docker/v3_report.py" in COMMANDS
     assert 'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"' in COMMANDS
     assert "sha256sum eval_out/v3/summary.json" in COMMANDS
     assert "validate_kvalue_v3.py --oracle --runner docker --out eval_out/v3/oracle.json" in COMMANDS
     assert "eval_kvalue_v3.py verify --runner docker --out eval_out/v3/hidden.json" in COMMANDS
+
+
+def test_push_transfers_only_synthetic_state():
+    start, resume = (CONFIG["jobs"][k] for k in ("checkpoint", "resume"))
+    assert start["if"] == "github.event_name == 'push'" and resume["needs"] == "checkpoint"
+    assert CONFIG["concurrency"]["cancel-in-progress"] is False
+    for job in (start, resume):
+        assert job["runs-on"] == "ubuntu-24.04"
+        assert job["steps"][0]["with"]["persist-credentials"] is False
+        for step in job["steps"]:
+            if "uses" in step:
+                assert re.fullmatch(r"actions/[\w-]+@[a-f0-9]{40}", step["uses"])
+            for line in step.get("run", "").splitlines():
+                if "run_kvalue_v3.py" in line:
+                    assert "--simulate" in line
+    assert start["steps"][-1]["with"]["path"] == "eval_out/v3/state.sqlite"
+    assert resume["steps"][-1]["with"]["path"] == "eval_out/v3/phase4.json"
+    assert "--restore-sha256" in WORKFLOW and "--docker --limit 3" in WORKFLOW
+    assert "needs.checkpoint.outputs.artifact" in WORKFLOW and "sha256sum --check" in WORKFLOW
 
 
 def test_pinned_linux_wheels_and_image():
