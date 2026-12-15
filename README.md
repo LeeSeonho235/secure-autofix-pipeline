@@ -184,7 +184,7 @@ Actions → **Live Demo** → Run workflow. `examples/kr_signup`(제휴사 API�
 
 ### 6) 내 레포의 CI 에 붙이기
 
-[`examples/workflows/autofix-on-failure.yml`](examples/workflows/autofix-on-failure.yml) 을 대상 레포의 `.github/workflows/autofix.yml` 로 복사하고, `LLM_API_KEY` 시크릿과 `AUTOFIX_REF` 변수(설치할 secure-autofix 의 **태그나 커밋 SHA**)를 등록하면 `CI` 워크플로가 실패할 때마다 복구 PR 이 열립니다. 테스트 명령과 샌드박스 이미지는 `AUTOFIX_TEST_CMD`, `AUTOFIX_SANDBOX_IMAGE` 변수로 바꿀 수 있습니다.
+[`examples/workflows/autofix-on-failure.yml`](examples/workflows/autofix-on-failure.yml) 을 대상 레포의 `.github/workflows/autofix.yml` 로 복사하고, `LLM_API_KEY` 시크릿과 `AUTOFIX_REF` 변수(설치할 secure-autofix 의 **태그나 커밋 SHA**)를 등록하면 `CI` 워크플로가 실패할 때마다 복구 PR 이 열립니다. 테스트 명령과 샌드박스 이미지는 `AUTOFIX_TEST_CMD`, `AUTOFIX_SANDBOX_IMAGE` 변수로 바꿀 수 있습니다. 템플릿은 job 을 둘로 나눕니다: LLM 을 부르고 패치를 실행하는 `repair` job 은 읽기 권한만 갖고, 쓰기 권한은 LLM 키도 레포 코드 실행도 없는 `create-pr` job 에만 있습니다.
 
 이 워크플로는 LLM 을 부르고 패치를 실행하는 **복구 단계에는 GitHub 토큰을 주지 않고**, 별도의 **PR 단계(LLM 키 없음)** 에서만 토큰으로 push · PR 을 만듭니다. 사용하는 GitHub Action 은 모두 커밋 SHA 로 고정되어 있습니다.
 

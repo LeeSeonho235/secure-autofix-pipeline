@@ -51,6 +51,19 @@ def test_autofix_token_scoping():
     assert "@${AUTOFIX_REF}" in install["run"] and "AUTOFIX_REF" in install["run"].split("pip")[0]
 
 
+def test_autofix_template_write_token_only_in_create_pr_job():
+    """쓰기 권한은 LLM 키가 없는 PR 생성 job 에만. LLM 코드가 실행되는 repair job 에는 쓰기 토큰이 없다."""
+    wf = yaml.safe_load(WORKFLOWS[2].read_text())
+    assert wf["permissions"] == {"contents": "read"}
+    repair, create = wf["jobs"]["repair"], wf["jobs"]["create-pr"]
+    assert "permissions" not in repair and "GITHUB_TOKEN" not in json.dumps(repair)
+    assert create["permissions"] == {"contents": "write", "pull-requests": "write"}
+    assert "LLM_API_KEY" not in json.dumps(create) and create["needs"] == "repair"
+    # PR job 은 레포 코드를 실행하지 않는다 (테스트 · 빌드 · 의존성 설치 없음)
+    runs = " ".join(s.get("run", "") for s in create["steps"])
+    assert "pytest" not in runs and "docker" not in runs and "requirements" not in runs
+
+
 def git(cwd, *args):
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
 
