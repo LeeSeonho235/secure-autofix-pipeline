@@ -2,6 +2,21 @@ name: kvalue v3 Docker verification
 
 "on":
   workflow_dispatch:
+  push:
+    branches:
+      - feat/kvalue-v3-external-benchmark
+    paths:
+      - .github/workflows/kvalue-v3.yml
+      - docker/**
+      - scripts/**
+      - src/**
+      - tests/**
+      - pyproject.toml
+      - benchmarks/repair/kvalue_v3/**
+      - benchmarks/repair/kvalue_v3_hidden/**
+      - docs/prereg/results/2026-12-15-kvalue-v3/oracle.json
+      - docs/prereg/results/2026-12-15-kvalue-v3-hidden/hidden.json
+      - '!**/*.md'
 
 permissions:
   contents: read
@@ -28,16 +43,20 @@ jobs:
           echo "$RUNNER_TEMP/v3/bin" >> "$GITHUB_PATH"
       - name: Build the isolated pytest image
         run: docker build --platform linux/amd64 -f docker/v3.Dockerfile -t secure-autofix-sandbox:py312 docker
-      - name: Verify 28 oracle repairs and the separate hidden tests
+      - name: Verify 28 oracle repairs in Docker
         env:
           PYTHONPATH: src
-        run: |
-          python scripts/validate_kvalue_v3.py --oracle --out eval_out/v3/oracle.json
-          python scripts/eval_kvalue_v3.py verify --runner docker --out eval_out/v3/hidden.json
+        run: python scripts/validate_kvalue_v3.py --oracle --runner docker --out eval_out/v3/oracle.json
+      - name: Verify hidden tests and negative controls in Docker
+        env:
+          PYTHONPATH: src
+        run: python scripts/eval_kvalue_v3.py verify --runner docker --out eval_out/v3/hidden.json
       - name: Check all results and export only aggregate counts and image metadata
         run: |
           image_id="$(docker image inspect --format '{{.Id}}' secure-autofix-sandbox:py312)"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           python docker/v3_report.py "$image_id"
+          sha256sum eval_out/v3/summary.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
           name: kvalue-v3-verification
