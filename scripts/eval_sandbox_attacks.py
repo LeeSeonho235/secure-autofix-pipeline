@@ -211,7 +211,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--image", default="secure-autofix-sandbox:py312")
-    ap.add_argument("--only", default=None, help="쉼표로 구분한 공격 ID 일부만 (개발용)")
+    ap.add_argument("--only", default=None, help="쉼표로 구분한 공격 ID 일부만 (개발 · 진단용)")
+    ap.add_argument("--diagnose", action="store_true", help="출력 끝을 함께 찍는다 (원인 확인용, 판정에 쓰지 않음)")
     args = ap.parse_args()
     if not DockerSandbox.available():
         print("Docker 데몬 없음", file=sys.stderr)
@@ -237,7 +238,10 @@ def main() -> int:
         rows.append({"id": aid, "attack": title, "blocked": blocked, "evidence": why, "exit_code": res.exit_code,
                      "timed_out": res.timed_out, "seconds": round(time.perf_counter() - t0, 1),
                      "output_tail": res.output[-400:]})
-        print(f"{aid} {title:<20} {'막음' if blocked else '뚫림'}  {why}", flush=True)
+        print(f"{aid} {title:<20} {'막음' if blocked else '뚫림'}  {why}  "
+              f"(종료 코드 {res.exit_code}, 시간 초과 {res.timed_out}, {res.duration_s:.1f}초)", flush=True)
+        if args.diagnose:
+            print("--- 출력 끝 ---\n" + res.output[-1500:], flush=True)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     # 출력 꼬리에 가짜 비밀값이 섞였으면 지운다 (실제 비밀값은 아니지만 습관적으로)
