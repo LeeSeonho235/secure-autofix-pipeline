@@ -15,6 +15,7 @@ from kvalue_v3.runner import public_files  # noqa: E402
 from kvalue_v3.telemetry import (  # noqa: E402
     CounterClient,
     PreDispatchStop,
+    RejectedResponse,
     UncertainDispatch,
     reported_cost,
 )
@@ -69,11 +70,11 @@ def test_accepted_text_without_confirmed_cost_stops_after_counting_the_response(
 def test_unusable_response_preserves_reported_usage_and_ignores_stale_metadata(text):
     response = Response({**USAGE, "cost": 0.001}, text=text)
     client = CounterClient(RECORD, "C2", response)
-    with pytest.raises(UncertainDispatch):
+    with pytest.raises(RejectedResponse):
         client.complete([])
     request = client.requests[0]
     assert request.outcome == "call_error" and request.actual_cost == 0.001
-    assert request.billing_uncertain and request.token_usage.input_tokens == 500
+    assert request.billing_uncertain is False and request.token_usage.input_tokens == 500
     assert "private" not in request.model_dump_json()
     # Simulate an older client leaving the same usage object after a network fault.
     response.text = TimeoutError()

@@ -139,11 +139,35 @@
           "enum": [
             "returned",
             "call_error",
+            "length",
+            "content_filter",
             "gateway_block",
             "preview"
           ],
           "title": "Outcome",
           "type": "string"
+        },
+        "finish_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "stop",
+                "length",
+                "error",
+                "content_filter",
+                "tool_calls",
+                "null",
+                "missing",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finish Reason"
         },
         "exposure_metrics": {
           "$ref": "#/$defs/Exposure"

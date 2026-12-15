@@ -15,23 +15,11 @@ import sqlite3
 from contextlib import ExitStack, closing, contextmanager
 from pathlib import Path
 
+from .billing import REASONS, TERMINAL, BudgetExceeded, LedgerError
 from .plan import _fingerprint, plan
 from .records import checked
 
-_REASONS = {
-    "uncertain", "timeout", "http_429", "http_500", "http_error", "empty",
-    "missing_cost", "provider_mismatch", "model_mismatch", "token_limit",
-    "overcharge", "invalid_response", "transport",
-}
 _RESUMABLE = {"manual", "preflight", "public_infra"}
-
-
-class LedgerError(RuntimeError):
-    """The current checkpoint cannot authorize the requested operation."""
-
-
-class BudgetExceeded(LedgerError):
-    """Reservation denied before sending anything to the provider."""
 
 
 def _require(ok):
@@ -202,7 +190,7 @@ class Ledger:
 
     def acknowledge(self):
         """Resume *after* review. No refund, reservation release or replay."""
-        _require(self.job is None and self._reason() in (_REASONS - {"overcharge"}) | {"interrupted"})
+        _require(self.job is None and self._reason() in (REASONS - {"overcharge"}) | {"interrupted"})
         with self._write():
             self.db.execute("""UPDATE requests SET state='uncertain', reason='interrupted'
                                WHERE state='reserved'""")
@@ -234,8 +222,9 @@ class Ledger:
     def reserve(self, maximum: int) -> int:
         _require(self.job and not self.paused and _amount(maximum) > 0)
         session = self.job["session_id"]
-        history = self.db.execute("SELECT state FROM requests WHERE session=?", (session,)).fetchall()
-        _require(len(history) < self.job["max_attempts"] and all(r[0] == "settled" for r in history))
+        history = self.db.execute("SELECT state, reason FROM requests WHERE session=?", (session,)).fetchall()
+        _require(len(history) < self.job["max_attempts"]
+                 and all(r[0] == "settled" and r[1] is None for r in history))
         if maximum > self._balance()[2]:
             with self._write():
                 self.db.execute("UPDATE experiment SET pause='budget'")
@@ -248,25 +237,30 @@ class Ledger:
 
     def settle(self, actual: int | None, *, uncertain=False, reason="uncertain",
                provider_ok: bool | None = None):
-        _require(self.job and not self.paused and reason in _REASONS)
+        _require(self.job and not self.paused and reason in REASONS)
         _require(type(uncertain) is bool and (provider_ok is None or type(provider_ok) is bool))
         session = self.job["session_id"]
         entry = self.db.execute("""SELECT maximum_nusd FROM requests
                                    WHERE session=? AND state='reserved'""", (session,)).fetchone()
         _require(entry is not None)
+        # An unusable answer can still carry a definitive bill. Retain the
+        # incident reason independently of settlement and any remaining hold.
         if actual is not None and _amount(actual) > entry[0]:
-            uncertain, reason = True, "overcharge"
-        elif not uncertain and (provider_ok is False or (not self.meta["synthetic"] and not provider_ok)):
-            uncertain, reason = True, "provider_mismatch"
-        elif actual is None and not uncertain:
-            uncertain, reason = True, "missing_cost"
+            reason = "overcharge"
+        elif reason == "uncertain" and not uncertain:
+            if provider_ok is False or (not self.meta["synthetic"] and not provider_ok):
+                reason = "provider_mismatch"
+            else:
+                reason = "missing_cost" if actual is None else None
+        unresolved = actual is None
         with self._write():
             self.db.execute("""UPDATE requests SET actual_nusd=?,state=?,reason=?,provider_ok=?
                                WHERE session=? AND state='reserved'""",
-                            (actual, "uncertain" if uncertain else "settled",
-                             reason if uncertain else None, provider_ok, session))
-            if uncertain:
-                self.db.execute("UPDATE experiment SET pause=?", (reason,))
+                            (actual, "uncertain" if unresolved else "settled",
+                             reason, provider_ok, session))
+            if unresolved or (reason and reason not in TERMINAL):
+                pause = "missing_cost" if reason in TERMINAL else reason
+                self.db.execute("UPDATE experiment SET pause=?", (pause,))
 
     def _row(self, job, data):
         row = checked(data)

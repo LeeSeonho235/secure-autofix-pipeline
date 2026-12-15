@@ -17,10 +17,11 @@ from secure_autofix.agent.prompts import SYSTEM_PROMPT, build_user_prompt
 from secure_autofix.agent.verify import parse_junit, split_canary
 from secure_autofix.masking import TokenVault
 
+from .billing import TERMINAL
 from .hidden import grade
 from .openrouter import MODEL, RATES, Router, pinned
 from .records import Row, checked, cost, exposure, request_counts, successes, totals
-from .telemetry import CountedGateway, PreDispatchStop, UncertainDispatch
+from .telemetry import CountedGateway, PreDispatchStop, RejectedResponse, UncertainDispatch
 
 
 def catalog():
@@ -157,8 +158,9 @@ def evaluate(job, sandbox, client, *, kind="synthetic", rates=None):
                     "Invalid public patch")
         elif status not in ("failed", "blocked"):
             status = "infra_error"
-    except (UncertainDispatch, PreDispatchStop):
-        status, attempts = "infra_error", len(gateway.requests)
+    except (UncertainDispatch, PreDispatchStop, RejectedResponse):
+        attempts = len(gateway.requests)
+        status = TERMINAL.get(gateway.requests[-1].outcome, "infra_error") if attempts else "infra_error"
         verification = "structured" if checks.started else "not_run"
         seconds = time.monotonic() - start
     except Exception:

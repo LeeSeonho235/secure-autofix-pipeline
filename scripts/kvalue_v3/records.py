@@ -8,6 +8,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .billing import TERMINAL
+
 Count = Annotated[int, Field(ge=0)]
 Amount = Annotated[float, Field(ge=0)]
 Condition = Literal["C0", "C2", "C2v", "C6"]
@@ -56,7 +58,9 @@ class Masking(Aggregate):
 
 class Request(Aggregate):
     attempt: Annotated[int, Field(ge=1, le=3)]
-    outcome: Literal["returned", "call_error", "gateway_block", "preview"]
+    outcome: Literal["returned", "call_error", "length", "content_filter", "gateway_block", "preview"]
+    finish_reason: Literal["stop", "length", "error", "content_filter", "tool_calls",
+                           "null", "missing", "unknown"] | None = None
     exposure_metrics: Exposure
     token_usage: Tokens
     actual_cost: Amount | None = None
@@ -69,12 +73,18 @@ class Request(Aggregate):
             raise ValueError("Invalid block count")
         # A rejected response can still contain usage and a reported charge.
         if self.outcome in ("preview", "gateway_block") and (
-            self.actual_cost is not None or self.billing_uncertain
+            self.actual_cost is not None or self.billing_uncertain or self.finish_reason is not None
             or any(v is not None for v in self.token_usage.model_dump().values())
         ):
             raise ValueError("An unsent request cannot have usage or billing")
-        if self.outcome == "call_error" and self.billing_uncertain is False:
-            raise ValueError("Call errors require reconciliation")
+        if self.outcome == "returned" and self.finish_reason not in (None, "stop"):
+            raise ValueError("Incomplete response cannot be returned")
+        if self.outcome in TERMINAL and self.finish_reason != self.outcome:
+            raise ValueError("Inconsistent termination")
+        if self.outcome == "call_error" and self.billing_uncertain is False and self.actual_cost is None:
+            raise ValueError("Unpriced errors require reconciliation")
+        if self.finish_reason is not None and self.billing_uncertain is not (self.actual_cost is None):
+            raise ValueError("Inconsistent charge status")
         if self.outcome == "gateway_block" and sum(counts.model_dump().values()) != 1:
             raise ValueError("Blocked request was not sent")
         return self
@@ -88,9 +98,10 @@ class Cost(Aggregate):
 
 def request_counts(requests: list[Request]) -> dict[str, int]:
     returned = sum(r.outcome == "returned" for r in requests)
-    errors = sum(r.outcome == "call_error" for r in requests)
-    uncertain = sum(r.outcome == "call_error" or bool(r.billing_uncertain) for r in requests)
-    return {"api_requests": returned + errors, "valid_responses": returned,
+    sent = sum(r.outcome not in ("preview", "gateway_block") for r in requests)
+    uncertain = sum(r.billing_uncertain if r.billing_uncertain is not None else r.outcome == "call_error"
+                    for r in requests)
+    return {"api_requests": sent, "valid_responses": returned,
             "uncertain_requests": uncertain}
 
 
@@ -135,7 +146,12 @@ class Row(Aggregate):
             raise ValueError("Invalid request order")
         if any(getattr(self, k) != v for k, v in request_counts(self.requests).items()):
             raise ValueError("Inconsistent request counts")
-        if self.uncertain_requests and self.status != "infra_error":
+        terminal = [r for r in self.requests if r.outcome in TERMINAL]
+        if terminal and (terminal != self.requests[-1:] or self.status != TERMINAL[terminal[0].outcome]
+                         or any(r.outcome != "returned" or r.billing_uncertain for r in self.requests[:-1])):
+            raise ValueError("Terminal response cannot be retried or scored as successful")
+        if (any(r.outcome == "call_error" for r in self.requests)
+                or (self.uncertain_requests and not terminal)) and self.status != "infra_error":
             raise ValueError("Uncertain request cannot be scored")
         if self.token_usage != totals(self.requests) or self.exposure_metrics != exposure(self.requests):
             raise ValueError("Inconsistent counter totals")
@@ -166,12 +182,13 @@ class Row(Aggregate):
         else:
             first, final = successes(self.status, self.repair_attempts, self.verification_status)
             if (self.kind == "model" and self.status != "infra_error" and self.provider is None
-                    and any(r.outcome == "returned" for r in self.requests)):
+                    and self.api_requests):
                 raise ValueError("Missing provider identity")
             if (self.repair_attempts != len(self.requests)
                     or any(r.outcome == "preview" for r in self.requests)
                     or (self.status == "fixed" and (not final or self.requests[-1].outcome != "returned"))
-                    or (self.status == "blocked" and (not self.requests or self.requests[-1].outcome != "gateway_block"))
+                    or (self.status == "blocked" and (not self.requests
+                        or self.requests[-1].outcome not in ("gateway_block", "content_filter")))
                     or (self.status == "failed" and not self.repair_attempts)):
                 raise ValueError("Inconsistent attempts")
             public = "passed" if final else "unverified" if self.status == "infra_error" else "failed"
@@ -195,7 +212,7 @@ def complete_sum(values):
 
 
 def totals(requests: list[Request]) -> Tokens:
-    sent = [r.token_usage for r in requests if r.outcome in ("returned", "call_error")]
+    sent = [r.token_usage for r in requests if r.outcome not in ("preview", "gateway_block")]
     return Tokens(**{k: complete_sum([getattr(v, k) for v in sent]) for k in Tokens.model_fields})
 
 
@@ -211,7 +228,7 @@ def money_total(values):
 
 
 def actual_total(requests: list[Request]) -> float | None:
-    return money_total([r.actual_cost for r in requests if r.outcome in ("returned", "call_error")])
+    return money_total([r.actual_cost for r in requests if r.outcome not in ("preview", "gateway_block")])
 
 
 def cost(tokens: Tokens, rates: tuple[float, float] | None, requests: list[Request] | None = None) -> Cost:

@@ -157,8 +157,10 @@ def _condition(index: dict, ids: list[str], condition: str) -> tuple[dict, dict]
         "available_runs": recorded - errors,
         "missing_runs": missing,
         "infra_errors": errors,
-        "api_requests": outcomes["returned"] + outcomes["call_error"],
+        "api_requests": sum(outcomes[k] for k in ("returned", "call_error", "length", "content_filter")),
         "valid_responses": outcomes["returned"],
+        "output_limits": outcomes["length"],
+        "policy_blocks": outcomes["content_filter"],
         "call_errors": outcomes["call_error"],
         "gateway_blocks": outcomes["gateway_block"],
         "hidden_infra_errors": sum(

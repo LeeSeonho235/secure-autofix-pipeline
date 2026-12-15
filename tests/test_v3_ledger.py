@@ -222,10 +222,10 @@ def test_no_dispatch_at_one_nano_over_budget(tmp_path):
 @pytest.mark.parametrize(("amount", "flags", "reason", "held"), [
     (None, {}, "missing_cost", 100),
     (None, {"uncertain": True, "reason": "timeout"}, "timeout", 100),
-    (20, {"provider_ok": False}, "provider_mismatch", 80),
+    (20, {"provider_ok": False}, "provider_mismatch", 0),
     (110, {}, "overcharge", 0),
 ])
-def test_uncertain_billing_holds_at_least_maximum(tmp_path, amount, flags, reason, held):
+def test_only_unconfirmed_cost_retains_reservation(tmp_path, amount, flags, reason, held):
     path = tmp_path / "state"
     with ledger(path, new=True) as state:
         state.claim(JOBS[0])

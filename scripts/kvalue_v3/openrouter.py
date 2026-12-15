@@ -12,8 +12,8 @@ import httpx
 
 from secure_autofix.llm import egress
 
-from .ledger import BudgetExceeded
-from .telemetry import PreDispatchStop, reported_cost
+from .billing import REASONS as REASONS
+from .billing import BudgetExceeded, PreDispatchStop, reported_cost
 
 MODEL = "anthropic/claude-haiku-5.5"
 PROVIDER = "Claude Platform on AWS"
@@ -67,6 +67,16 @@ def _actual(info):
     return int((Decimal(str(info["cost"])) * NUSD).to_integral_value(rounding=ROUND_CEILING))
 
 
+def _finish(choice):
+    if "finish_reason" not in choice:
+        return "missing"
+    raw = choice["finish_reason"]
+    if raw is None:
+        return "null"
+    # Unknown upstream strings are untrusted, even when they look like our sentinels.
+    return raw if raw in ("stop", "length", "error", "content_filter", "tool_calls") else "unknown"
+
+
 @contextmanager
 def _deadline(live):
     """Linux main-thread wall clock deadline in addition to HTTPX operation timeouts."""
@@ -118,26 +128,52 @@ class Router:
             response.raise_for_status()
             return json.loads(response.content, parse_float=Decimal)
 
+    def _observe(self, data):
+        """Extract accounting and allowlisted identity fields before rejecting any response."""
+        if not isinstance(data, dict):
+            return None
+        self.last_usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+        self.last_model_ok = data.get("model") == MODEL
+        self.last_provider = PROVIDER if data.get("provider") == PROVIDER else None
+        choices = data.get("choices")
+        if isinstance(choices, list) and len(choices) == 1 and isinstance(choices[0], dict):
+            self.last_finish = _finish(choices[0])
+            return choices[0]
+        return None
+
     def _read(self, data):
-        self.last_usage = data.get("usage") or {}
-        if data.get("provider") != PROVIDER:
-            return "provider_mismatch", None
-        self.last_provider = PROVIDER
-        if data.get("model") != MODEL:
-            return "model_mismatch", None
-        if "error" in data or len(data["choices"]) != 1 or "error" in data["choices"][0]:
+        choice = self._observe(data)
+        if not isinstance(data, dict):
             return "invalid_response", None
-        text = data["choices"][0]["message"]["content"]
-        if not isinstance(text, str) or not text.strip():
-            return "empty", None
+        if data.get("error") is not None or (choice and choice.get("error") is not None):
+            return "provider_error", None
+        if not self.last_provider:
+            return "provider_mismatch", None
+        if not self.last_model_ok:
+            return "model_mismatch", None
+        if choice is None:
+            return "invalid_response", None
         for field, limit in (("prompt_tokens", INPUT_LIMIT), ("completion_tokens", OUTPUT_LIMIT)):
             count = self.last_usage.get(field)
             if count is not None and (type(count) is not int or not 0 <= count <= limit):
                 return "token_limit", None
+        if self.last_finish != "stop":
+            reason = {"error": "provider_error", "null": "finish_null", "missing": "finish_missing",
+                      "unknown": "finish_unknown"}.get(self.last_finish, self.last_finish)
+            return reason, None
+        message = choice.get("message")
+        if not isinstance(message, dict) or message.get("role", "assistant") != "assistant":
+            return "invalid_response", None
+        if message.get("tool_calls") or message.get("function_call") or message.get("refusal"):
+            return "invalid_response", None
+        text = message.get("content")
+        if not isinstance(text, str) or not text.strip():
+            return "empty", None
         return None, text
 
     def complete(self, messages, **kwargs):
         self.last_usage, self.last_provider, self.last_uncertain = None, None, False
+        self.last_finish, self.last_model_ok = None, None
         if self.stop or kwargs or not pinned(self) or input_bound(messages) > INPUT_LIMIT:
             self.stop = self.stop or "preflight"
             raise PreDispatchStop
@@ -157,6 +193,10 @@ class Router:
             reason = "timeout"
         except httpx.HTTPStatusError as exc:
             reason = {429: "http_429", 500: "http_500"}.get(exc.response.status_code, "http_error")
+            try:
+                self._observe(json.loads(exc.response.content, parse_float=Decimal))
+            except (ValueError, RecursionError):
+                pass
         except httpx.TransportError:
             reason = "transport"
         except Exception:
@@ -165,10 +205,10 @@ class Router:
         if actual is None:
             reason = reason or "missing_cost"
         elif actual > MAXIMUM:
-            reason = "overcharge"
+            reason, text = "overcharge", None
         provider_ok = True if self.last_provider else False if reason == "provider_mismatch" else None
         self.stop = reason
-        self.last_uncertain = reason is not None
+        self.last_uncertain = actual is None
         self.ledger.settle(actual, uncertain=self.last_uncertain, reason=reason or "uncertain",
                            provider_ok=provider_ok)
         if text is None:

@@ -4,9 +4,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import math
 import re
-from decimal import Decimal
 from urllib.parse import quote
 
 from validate_kvalue_v3 import labels
@@ -17,6 +15,7 @@ from secure_autofix.masking.legend import HEADER
 from secure_autofix.masking.masker import TOKEN_RE
 from secure_autofix.proxy import SecureGateway
 
+from .billing import TERMINAL, PreDispatchStop, reported_cost
 from .records import Exposure, Masking, Request, Tokens
 
 EMPTY = Tokens(input_tokens=None, output_tokens=None, reasoning_tokens=None)
@@ -26,19 +25,8 @@ class UncertainDispatch(RuntimeError):
     """Stop the current v3 repair. The provider may already have billed this request."""
 
 
-class PreDispatchStop(RuntimeError):
-    """A local limit stopped dispatch. Do not count a request or an exposure."""
-
-
-def reported_cost(info) -> float | None:
-    value = info.get("cost") if isinstance(info, dict) else None
-    if type(value) not in (float, int, Decimal):
-        return None
-    try:
-        amount = float(value)
-    except (OverflowError, ValueError):
-        return None
-    return amount if math.isfinite(amount) and amount >= 0 else None
+class RejectedResponse(RuntimeError):
+    """Exit the repair loop without passing rejected text to the patch parser."""
 
 
 def usage(client) -> Tokens:
@@ -92,10 +80,11 @@ class CounterClient:
         self.requests: list[Request] = []
         self.providers: set[str | None] = set()
 
-    def _record(self, outcome, exposure, tokens=EMPTY, actual=None, uncertain=False):
+    def _record(self, outcome, exposure, tokens=EMPTY, actual=None, uncertain=False, finish=None):
         self.requests.append(Request(attempt=len(self.requests) + 1, outcome=outcome,
                                      exposure_metrics=exposure, token_usage=tokens,
-                                     actual_cost=actual, billing_uncertain=uncertain))
+                                     actual_cost=actual, billing_uncertain=uncertain,
+                                     finish_reason=finish))
 
     def blocked(self):
         self._record("gateway_block", Exposure(**{k: int(k == "gateway_blocks")
@@ -117,14 +106,19 @@ class CounterClient:
         current = getattr(self.client, "last_usage", None)
         fresh = current is not previous
         valid = isinstance(output, str) and bool(output.strip())
-        uncertain = not valid or getattr(self.client, "last_uncertain", False) is True
+        actual = reported_cost(current) if fresh else None
+        uncertain = actual is None and (not valid or getattr(self.client, "last_uncertain", False))
+        finish = getattr(self.client, "last_finish", None)
+        reason = getattr(self.client, "stop", None)
         provider = getattr(self.client, "last_provider", None)
         if valid or provider:
             self.providers.add("p-" + hashlib.sha256(provider.encode()).hexdigest()[:16]
                                if isinstance(provider, str) and provider else None)
-        self._record("returned" if valid else "call_error", exposure,
-                     usage(self.client) if fresh else EMPTY,
-                     reported_cost(current) if fresh else None, uncertain)
+        outcome = "returned" if valid else reason if reason in TERMINAL else "call_error"
+        self._record(outcome, exposure, usage(self.client) if fresh else EMPTY,
+                     actual, uncertain, finish)
+        if outcome in TERMINAL or (not valid and not uncertain):
+            raise RejectedResponse
         if uncertain:
             # Never enter RepairAgent's recoverable ValueError path after a billing incident.
             raise UncertainDispatch("unconfirmed_billing" if valid else "call_error")

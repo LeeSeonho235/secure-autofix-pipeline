@@ -1,7 +1,14 @@
-name: kvalue v3 Docker verification
+name: kvalue v3 offline verification
 
 "on":
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Offline verification scope
+        type: choice
+        options: [phase5, phase4, phase3]
+        default: phase5
+        required: true
   push:
     branches:
       - feat/kvalue-v3-external-benchmark
@@ -27,7 +34,7 @@ concurrency:
 
 jobs:
   verify:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'phase3'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -74,7 +81,7 @@ jobs:
           retention-days: 14
 
   checkpoint:
-    if: github.event_name == 'push'
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'phase4'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env: &mock
@@ -158,5 +165,57 @@ jobs:
         with:
           name: kvalue-v3-phase4-${{ github.run_attempt }}
           path: eval_out/v3/phase4.json
+          if-no-files-found: error
+          retention-days: 14
+
+  phase5:
+    if: github.event_name == 'push' || inputs.suite == 'phase5'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env: *mock
+    steps:
+      - *checkout
+      - *python
+      - *install
+      - name: Check termination, charging, compatibility and study completion offline
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python -m pip install --require-hashes --only-binary=:all: -r docker/v3-tests.lock
+          python -m pytest tests/test_v3_{router,provider,completion,cost}.py \
+            tests/test_v3_ledger.py::test_only_unconfirmed_cost_retains_reservation \
+            tests/test_v3_live.py::test_billing_review_is_specific_and_never_retries \
+            tests/test_v3_live.py::test_terminal_response_consumes_one_slot \
+            tests/test_v3_evaluation.py::test_schema_examples_and_missing_usage
+      - name: Check one isolated mock request
+        run: |
+          mkdir -p eval_out/phase5
+          python scripts/check_kvalue_v3_provider.py --dry-run > eval_out/phase5/provider-template.json
+          python scripts/check_kvalue_v3_provider.py --simulate > eval_out/phase5/mock.json
+      - *build
+      - name: Check Linux isolation and unsigned templates
+        run: |
+          python scripts/check_kvalue_v3_host.py > eval_out/phase5/host.json
+          python scripts/run_kvalue_v3.py dry-run --docker > eval_out/phase5/study-template.json
+          python - <<'PY'
+          import json, os, pathlib
+          def read(name):
+              data = json.loads(pathlib.Path(f"eval_out/phase5/{name}.json").read_text())
+              assert data["commit"] == os.environ["GITHUB_SHA"]
+              return data
+          probe, study = read("provider-template"), read("study-template")
+          assert probe["config"] == study["config"] and probe["experiment_id"] != study["experiment_id"]
+          assert probe["approved_usd"] is study["approved_usd"] is probe["key_limit_usd"] is None
+          assert probe["key_limit_confirmed"] is None and probe["max_requests"] == 1
+          assert study["slots"] == 84 and study["max_requests"] == 252
+          assert read("host")["image"] == study["image"]
+          mock = read("mock")
+          assert mock["synthetic"] and mock["compatible"] and mock["api_requests"] == 1
+          assert mock["finish_reason"] == "stop" and mock["held_nusd"] == 0
+          PY
+          sha256sum eval_out/phase5/*.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: kvalue-v3-phase5-${{ github.run_attempt }}
+          path: eval_out/phase5/*.json
           if-no-files-found: error
           retention-days: 14

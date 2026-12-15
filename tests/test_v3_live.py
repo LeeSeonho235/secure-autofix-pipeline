@@ -8,6 +8,7 @@ import socket
 import sys
 from pathlib import Path
 
+import httpx
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -143,6 +144,32 @@ def test_billing_review_is_specific_and_never_retries(tmp_path, monkeypatch):
     assert data["api_requests"] == 3 and data["uncertain_requests"] == 1
     assert data["held_nusd"] == MAXIMUM and data["remaining_nusd"] == NUSD - MAXIMUM - 3_000_000
     assert data["rows"][0]["status"] == "infra_error"
+
+
+@pytest.mark.parametrize(("finish", "status"), [("length", "failed"), ("content_filter", "blocked")])
+def test_terminal_response_consumes_one_slot(tmp_path, monkeypatch, finish, status):
+    original = simulation.transport
+
+    def transport(job):
+        base = original(job, "first")
+
+        def send(request):
+            data = base.handle_request(request).json()
+            if job == plan()[0]:
+                data["choices"][0]["finish_reason"] = finish
+            return httpx.Response(200, json=data)
+
+        return httpx.MockTransport(send)
+
+    monkeypatch.setattr(simulation, "transport", transport)
+    out = tmp_path / "summary.json"
+    args = options(tmp_path / "state.sqlite", out)
+    assert cli.main(["new", *args, "--limit", "2"]) == 0
+    result = read(out)
+    assert result["api_requests"] == 2 and result["uncertain_requests"] == 0
+    assert [row["status"] for row in result["rows"]] == [status, "fixed"]
+    assert not result["research"]["complete"] and result["research"]["ledger_balanced"]
+    assert result["research"]["finishes_verified"] and result["research"]["missing"] == 82
 
 
 def test_transfer_and_replay(tmp_path):

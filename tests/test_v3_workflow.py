@@ -23,7 +23,9 @@ COMMANDS = "\n".join(s.get("run", "") for s in STEPS)
 
 def test_verification_push_scope_and_manual_dispatch():
     events = CONFIG["on"]
-    assert set(events) == {"workflow_dispatch", "push"} and events["workflow_dispatch"] is None
+    assert set(events) == {"workflow_dispatch", "push"}
+    suite = events["workflow_dispatch"]["inputs"]["suite"]
+    assert suite["default"] == "phase5" and suite["options"] == ["phase5", "phase4", "phase3"]
     push = events["push"]
     assert set(push) == {"branches", "paths"}
     assert push["branches"] == ["feat/kvalue-v3-external-benchmark"]
@@ -52,8 +54,8 @@ def test_verification_push_scope_and_manual_dispatch():
 
 def test_docker_only_with_pinned_actions():
     assert CONFIG["permissions"] == {"contents": "read"}
-    assert set(CONFIG["jobs"]) == {"verify", "checkpoint", "resume"}
-    assert JOB["if"] == "github.event_name == 'workflow_dispatch'"
+    assert set(CONFIG["jobs"]) == {"verify", "checkpoint", "resume", "phase5"}
+    assert JOB["if"] == "github.event_name == 'workflow_dispatch' && inputs.suite == 'phase3'"
     assert JOB["runs-on"] == "ubuntu-24.04"
     uses = [step for step in STEPS if "uses" in step]
     assert [step["uses"].split("@")[0] for step in uses] == [
@@ -74,9 +76,10 @@ def test_docker_only_with_pinned_actions():
     assert "eval_kvalue_v3.py verify --runner docker --out eval_out/v3/hidden.json" in COMMANDS
 
 
-def test_push_transfers_only_synthetic_state():
+def test_phase4_transfers_only_synthetic_state_on_demand():
     start, resume = (CONFIG["jobs"][k] for k in ("checkpoint", "resume"))
-    assert start["if"] == "github.event_name == 'push'" and resume["needs"] == "checkpoint"
+    assert start["if"] == "github.event_name == 'workflow_dispatch' && inputs.suite == 'phase4'"
+    assert resume["needs"] == "checkpoint"
     assert CONFIG["concurrency"]["cancel-in-progress"] is False
     for job in (start, resume):
         assert job["runs-on"] == "ubuntu-24.04"
@@ -91,6 +94,20 @@ def test_push_transfers_only_synthetic_state():
     assert resume["steps"][-1]["with"]["path"] == "eval_out/v3/phase4.json"
     assert "--restore-sha256" in WORKFLOW and "--docker --limit 3" in WORKFLOW
     assert "needs.checkpoint.outputs.artifact" in WORKFLOW and "sha256sum --check" in WORKFLOW
+
+
+def test_phase5_push_is_offline_and_scoped():
+    job = CONFIG["jobs"]["phase5"]
+    assert job["if"] == "github.event_name == 'push' || inputs.suite == 'phase5'"
+    assert job["steps"][0]["with"]["persist-credentials"] is False
+    assert job["steps"][-1]["with"]["path"] == "eval_out/phase5/*.json"
+    commands = "\n".join(step.get("run", "") for step in job["steps"])
+    assert "check_kvalue_v3_provider.py --simulate" in commands
+    assert "run_kvalue_v3.py dry-run --docker" in commands
+    assert not any(word in commands for word in ("--oracle", "new --", "resume --", "--live"))
+    for step in job["steps"]:
+        if "uses" in step:
+            assert re.fullmatch(r"actions/[\w-]+@[a-f0-9]{40}", step["uses"])
 
 
 def test_pinned_linux_wheels_and_image():

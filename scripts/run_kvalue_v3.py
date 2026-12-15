@@ -13,6 +13,8 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
+from kvalue_v3.billing import TERMINAL
+from kvalue_v3.completion import audit
 from kvalue_v3.hidden import suite
 from kvalue_v3.ledger import Ledger, LedgerError
 from kvalue_v3.openrouter import BASE, MAXIMUM, NUSD, RATES, Router, config
@@ -120,7 +122,7 @@ def execute(ledger, *, limit, image, key=None):
         ledger.finish(row)
         if ledger.paused:
             break
-        if client.stop or row["status"] == "infra_error":
+        if (client.stop and client.stop not in TERMINAL) or row["status"] == "infra_error":
             ledger.pause("preflight" if client.stop else "public_infra")
             break
         if limit == ledger.executed and job != ledger.jobs[-1]:
@@ -205,11 +207,13 @@ def main(argv=None):
                 check(key and key.isascii() and key.isprintable(), "Invalid key")
             execute(ledger, limit=args.limit, image=image, key=key)
         summary = ledger.summary()
+        summary["research"] = audit(summary)
         export(out, summary)
         export(out.with_suffix(".rows.json"), summary["rows"])
     print(json.dumps({k: summary[k] for k in (
         "experiment_id", "synthetic", "commit", "executed", "reused", "missing", "lost_sessions",
-        "api_requests", "uncertain_requests", "spent_nusd", "held_nusd", "remaining_nusd", "pause_reason"
+        "api_requests", "uncertain_requests", "spent_nusd", "held_nusd", "remaining_nusd",
+        "pause_reason", "research"
     )}))
     return int(args.mode != "status" and summary["pause_reason"] not in (None, "manual"))
 
