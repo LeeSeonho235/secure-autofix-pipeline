@@ -1,0 +1,5 @@
+extend = "../../../pyproject.toml"
+
+# The grading workspace supplies the local subject.py next to tests/.
+[lint.isort]
+known-first-party = ["subject"]

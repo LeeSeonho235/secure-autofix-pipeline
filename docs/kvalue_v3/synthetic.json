@@ -1,0 +1,148 @@
+[
+  {
+    "experiment_id": "v3-synthetic-v1",
+    "kind": "synthetic",
+    "synthetic": true,
+    "bug_id": "pydantic_name_email_quote",
+    "condition": "C2",
+    "repetition": 1,
+    "model": "synthetic",
+    "provider": null,
+    "status": "fixed",
+    "public_test_result": "passed",
+    "hidden_test_result": "passed",
+    "verification_status": "structured",
+    "first_attempt_success": true,
+    "final_success": true,
+    "hidden_test_success": true,
+    "public_pass_hidden_fail": false,
+    "repair_attempts": 1,
+    "execution_time": 1.25,
+    "masking_metrics": {
+      "restoration_failures": 0,
+      "leftover_tokens": 0,
+      "leftover_in_patch": 0,
+      "unknown_tokens": 0
+    },
+    "exposure_metrics": {
+      "raw_exposure_count": 0,
+      "intentional_raw_count": 0,
+      "masking_failure_count": 0,
+      "derived_probe_hits": 0,
+      "unconverted_tokens": 0,
+      "shape_disclosures": 0,
+      "gateway_blocks": 0
+    },
+    "token_usage": {
+      "input_tokens": 1200,
+      "output_tokens": 400,
+      "reasoning_tokens": 42
+    },
+    "cost": {
+      "currency": "USD",
+      "estimated_cost": 0.00032
+    },
+    "requests": [
+      {
+        "attempt": 1,
+        "outcome": "returned",
+        "exposure_metrics": {
+          "raw_exposure_count": 0,
+          "intentional_raw_count": 0,
+          "masking_failure_count": 0,
+          "derived_probe_hits": 0,
+          "unconverted_tokens": 0,
+          "shape_disclosures": 0,
+          "gateway_blocks": 0
+        },
+        "token_usage": {
+          "input_tokens": 1200,
+          "output_tokens": 400,
+          "reasoning_tokens": 42
+        }
+      }
+    ]
+  },
+  {
+    "experiment_id": "v3-synthetic-v1",
+    "kind": "synthetic",
+    "synthetic": true,
+    "bug_id": "pydantic_name_email_quote",
+    "condition": "C2",
+    "repetition": 2,
+    "model": "synthetic",
+    "provider": null,
+    "status": "fixed",
+    "public_test_result": "passed",
+    "hidden_test_result": "failed",
+    "verification_status": "structured",
+    "first_attempt_success": false,
+    "final_success": true,
+    "hidden_test_success": false,
+    "public_pass_hidden_fail": true,
+    "repair_attempts": 2,
+    "execution_time": 2.5,
+    "masking_metrics": {
+      "restoration_failures": 0,
+      "leftover_tokens": 0,
+      "leftover_in_patch": 0,
+      "unknown_tokens": 0
+    },
+    "exposure_metrics": {
+      "raw_exposure_count": 0,
+      "intentional_raw_count": 0,
+      "masking_failure_count": 0,
+      "derived_probe_hits": 0,
+      "unconverted_tokens": 0,
+      "shape_disclosures": 0,
+      "gateway_blocks": 0
+    },
+    "token_usage": {
+      "input_tokens": 2400,
+      "output_tokens": 800,
+      "reasoning_tokens": 84
+    },
+    "cost": {
+      "currency": "USD",
+      "estimated_cost": 0.00064
+    },
+    "requests": [
+      {
+        "attempt": 1,
+        "outcome": "returned",
+        "exposure_metrics": {
+          "raw_exposure_count": 0,
+          "intentional_raw_count": 0,
+          "masking_failure_count": 0,
+          "derived_probe_hits": 0,
+          "unconverted_tokens": 0,
+          "shape_disclosures": 0,
+          "gateway_blocks": 0
+        },
+        "token_usage": {
+          "input_tokens": 1200,
+          "output_tokens": 400,
+          "reasoning_tokens": 42
+        }
+      },
+      {
+        "attempt": 2,
+        "outcome": "returned",
+        "exposure_metrics": {
+          "raw_exposure_count": 0,
+          "intentional_raw_count": 0,
+          "masking_failure_count": 0,
+          "derived_probe_hits": 0,
+          "unconverted_tokens": 0,
+          "shape_disclosures": 0,
+          "gateway_blocks": 0
+        },
+        "token_usage": {
+          "input_tokens": 1200,
+          "output_tokens": 400,
+          "reasoning_tokens": 42
+        }
+      }
+    ]
+  }
+]

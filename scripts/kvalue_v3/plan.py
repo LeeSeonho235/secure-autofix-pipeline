@@ -96,6 +96,8 @@ def _summary(jobs, records, executed=0):
         "rows": rows,
         "missing": len(jobs) - len(records),
         "uncertain": len(records) - len(rows),
+        "missing_sessions": [j["session_id"] for j in jobs if j["session_id"] not in records],
+        "uncertain_sessions": [key for key, payload in records.items() if payload is None],
         "completed": len(rows) - errors,
         "infra_errors": errors,
         "hidden_infra_errors": sum(r.get("hidden_test_result") == "infra_error" for r in rows),

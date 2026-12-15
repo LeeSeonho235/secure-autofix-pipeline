@@ -1,0 +1,100 @@
+{
+  "kind": "verification",
+  "runner": "process",
+  "bugs": {
+    "pydantic_luhn_carry": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0
+    },
+    "email_role_typo": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0
+    },
+    "email_domain_length": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0
+    },
+    "pydantic_name_email_quote": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    "mastercard_bin_overmatch": {
+      "total": 7,
+      "passed": 7,
+      "failed": 0
+    },
+    "email_local_64_octets": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0
+    },
+    "domain_label_63": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0
+    }
+  },
+  "controls": {
+    "pydantic_luhn_carry": {
+      "public_passed": 3,
+      "hidden_failed": 2,
+      "hidden_passed": 3,
+      "repair_attempts": 1,
+      "public_pass_hidden_fail": true
+    },
+    "email_role_typo": {
+      "public_passed": 4,
+      "hidden_failed": 1,
+      "hidden_passed": 4,
+      "repair_attempts": 1,
+      "public_pass_hidden_fail": true
+    },
+    "email_domain_length": {
+      "public_passed": 3,
+      "hidden_failed": 1,
+      "hidden_passed": 4,
+      "repair_attempts": 1,
+      "public_pass_hidden_fail": true
+    },
+    "pydantic_name_email_quote": {
+      "public_passed": 2,
+      "hidden_failed": 2,
+      "hidden_passed": 1,
+      "repair_attempts": 1,
+      "public_pass_hidden_fail": true
+    },
+    "mastercard_bin_overmatch": {
+      "public_passed": 5,
+      "hidden_failed": 1,
+      "hidden_passed": 6,
+      "repair_attempts": 1,
+      "public_pass_hidden_fail": true
+    },
+    "email_local_64_octets": {
+      "public_passed": 3,
+      "hidden_failed": 1,
+      "hidden_passed": 4,
+      "repair_attempts": 1,
+      "public_pass_hidden_fail": true
+    },
+    "domain_label_63": {
+      "public_passed": 3,
+      "hidden_failed": 1,
+      "hidden_passed": 4,
+      "repair_attempts": 1,
+      "public_pass_hidden_fail": true
+    }
+  },
+  "errors": [],
+  "negative_control": {
+    "public_passed": 2,
+    "hidden_failed": 2,
+    "hidden_passed": 1,
+    "repair_attempts": 1,
+    "public_pass_hidden_fail": true
+  }
+}

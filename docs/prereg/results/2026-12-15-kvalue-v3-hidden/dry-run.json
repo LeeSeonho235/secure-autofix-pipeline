@@ -1,0 +1,61 @@
+{
+  "kind": "dry_run",
+  "synthetic": true,
+  "missing": 0,
+  "uncertain": 0,
+  "completed": 84,
+  "infra_errors": 0,
+  "executed": 84,
+  "reused": 0,
+  "resumed": {
+    "missing": 0,
+    "uncertain": 0,
+    "completed": 84,
+    "infra_errors": 0,
+    "executed": 0,
+    "reused": 84
+  },
+  "identical_rows": true,
+  "conditions": {
+    "C0": {
+      "previews": 21,
+      "raw_exposure_count": 72,
+      "intentional_raw_count": 72,
+      "masking_failure_count": 0,
+      "derived_probe_hits": 0,
+      "unconverted_tokens": 0,
+      "shape_disclosures": 0,
+      "gateway_blocks": 0
+    },
+    "C2": {
+      "previews": 21,
+      "raw_exposure_count": 0,
+      "intentional_raw_count": 0,
+      "masking_failure_count": 0,
+      "derived_probe_hits": 0,
+      "unconverted_tokens": 0,
+      "shape_disclosures": 0,
+      "gateway_blocks": 0
+    },
+    "C2v": {
+      "previews": 21,
+      "raw_exposure_count": 0,
+      "intentional_raw_count": 0,
+      "masking_failure_count": 0,
+      "derived_probe_hits": 0,
+      "unconverted_tokens": 9,
+      "shape_disclosures": 0,
+      "gateway_blocks": 0
+    },
+    "C6": {
+      "previews": 21,
+      "raw_exposure_count": 0,
+      "intentional_raw_count": 0,
+      "masking_failure_count": 0,
+      "derived_probe_hits": 0,
+      "unconverted_tokens": 0,
+      "shape_disclosures": 75,
+      "gateway_blocks": 0
+    }
+  }
+}

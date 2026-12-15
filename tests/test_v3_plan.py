@@ -74,6 +74,8 @@ def test_resume_skips_uncertain_and_infrastructure_records(tmp_path):
     state = inspect_progress(path, jobs, sanitize, experiment_id=EXPERIMENT)
     assert state["missing"] == 81
     assert state["completed"] == state["infra_errors"] == state["uncertain"] == 1
+    assert state["uncertain_sessions"] == [jobs[2]["session_id"]]
+    assert state["missing_sessions"] == [j["session_id"] for j in jobs[3:]]
     result = resume(path, jobs, interrupt, sanitize, experiment_id=EXPERIMENT)
     assert result["executed"] == 81 and result["reused"] == 2
     assert result["completed"] == 82 and result["missing"] == 0 and result["uncertain"] == 1

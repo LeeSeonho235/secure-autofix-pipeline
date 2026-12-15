@@ -1,0 +1,430 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Cost": {
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "const": "USD",
+          "title": "Currency",
+          "type": "string"
+        },
+        "estimated_cost": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Estimated Cost"
+        }
+      },
+      "required": [
+        "currency",
+        "estimated_cost"
+      ],
+      "title": "Cost",
+      "type": "object"
+    },
+    "Exposure": {
+      "additionalProperties": false,
+      "properties": {
+        "raw_exposure_count": {
+          "minimum": 0,
+          "title": "Raw Exposure Count",
+          "type": "integer"
+        },
+        "intentional_raw_count": {
+          "minimum": 0,
+          "title": "Intentional Raw Count",
+          "type": "integer"
+        },
+        "masking_failure_count": {
+          "minimum": 0,
+          "title": "Masking Failure Count",
+          "type": "integer"
+        },
+        "derived_probe_hits": {
+          "minimum": 0,
+          "title": "Derived Probe Hits",
+          "type": "integer"
+        },
+        "unconverted_tokens": {
+          "minimum": 0,
+          "title": "Unconverted Tokens",
+          "type": "integer"
+        },
+        "shape_disclosures": {
+          "minimum": 0,
+          "title": "Shape Disclosures",
+          "type": "integer"
+        },
+        "gateway_blocks": {
+          "minimum": 0,
+          "title": "Gateway Blocks",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "raw_exposure_count",
+        "intentional_raw_count",
+        "masking_failure_count",
+        "derived_probe_hits",
+        "unconverted_tokens",
+        "shape_disclosures",
+        "gateway_blocks"
+      ],
+      "title": "Exposure",
+      "type": "object"
+    },
+    "Masking": {
+      "additionalProperties": false,
+      "properties": {
+        "restoration_failures": {
+          "minimum": 0,
+          "title": "Restoration Failures",
+          "type": "integer"
+        },
+        "leftover_tokens": {
+          "minimum": 0,
+          "title": "Leftover Tokens",
+          "type": "integer"
+        },
+        "leftover_in_patch": {
+          "minimum": 0,
+          "title": "Leftover In Patch",
+          "type": "integer"
+        },
+        "unknown_tokens": {
+          "minimum": 0,
+          "title": "Unknown Tokens",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "restoration_failures",
+        "leftover_tokens",
+        "leftover_in_patch",
+        "unknown_tokens"
+      ],
+      "title": "Masking",
+      "type": "object"
+    },
+    "Request": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Attempt",
+          "type": "integer"
+        },
+        "outcome": {
+          "enum": [
+            "returned",
+            "call_error",
+            "gateway_block",
+            "preview"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "exposure_metrics": {
+          "$ref": "#/$defs/Exposure"
+        },
+        "token_usage": {
+          "$ref": "#/$defs/Tokens"
+        }
+      },
+      "required": [
+        "attempt",
+        "outcome",
+        "exposure_metrics",
+        "token_usage"
+      ],
+      "title": "Request",
+      "type": "object"
+    },
+    "Row": {
+      "additionalProperties": false,
+      "properties": {
+        "experiment_id": {
+          "enum": [
+            "v3-dry-v1",
+            "v3-synthetic-v1",
+            "v3-model-v1"
+          ],
+          "title": "Experiment Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "dry_run",
+            "synthetic",
+            "model"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "bug_id": {
+          "enum": [
+            "pydantic_luhn_carry",
+            "email_role_typo",
+            "email_domain_length",
+            "pydantic_name_email_quote",
+            "mastercard_bin_overmatch",
+            "email_local_64_octets",
+            "domain_label_63"
+          ],
+          "title": "Bug Id",
+          "type": "string"
+        },
+        "condition": {
+          "enum": [
+            "C0",
+            "C2",
+            "C2v",
+            "C6"
+          ],
+          "title": "Condition",
+          "type": "string"
+        },
+        "repetition": {
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Repetition",
+          "type": "integer"
+        },
+        "model": {
+          "enum": [
+            "offline",
+            "synthetic",
+            "anthropic/claude-haiku-5.5"
+          ],
+          "title": "Model",
+          "type": "string"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "pattern": "^p-[0-9a-f]{16}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
+        },
+        "status": {
+          "enum": [
+            "dry_run",
+            "fixed",
+            "failed",
+            "blocked",
+            "infra_error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "public_test_result": {
+          "enum": [
+            "passed",
+            "failed",
+            "not_run",
+            "unverified"
+          ],
+          "title": "Public Test Result",
+          "type": "string"
+        },
+        "hidden_test_result": {
+          "enum": [
+            "passed",
+            "failed",
+            "not_run",
+            "infra_error"
+          ],
+          "title": "Hidden Test Result",
+          "type": "string"
+        },
+        "verification_status": {
+          "enum": [
+            "structured",
+            "exit_code_only",
+            "not_run"
+          ],
+          "title": "Verification Status",
+          "type": "string"
+        },
+        "first_attempt_success": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "First Attempt Success"
+        },
+        "final_success": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Final Success"
+        },
+        "hidden_test_success": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Hidden Test Success"
+        },
+        "public_pass_hidden_fail": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Public Pass Hidden Fail"
+        },
+        "repair_attempts": {
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Repair Attempts",
+          "type": "integer"
+        },
+        "execution_time": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Execution Time"
+        },
+        "masking_metrics": {
+          "$ref": "#/$defs/Masking"
+        },
+        "exposure_metrics": {
+          "$ref": "#/$defs/Exposure"
+        },
+        "token_usage": {
+          "$ref": "#/$defs/Tokens"
+        },
+        "cost": {
+          "$ref": "#/$defs/Cost"
+        },
+        "requests": {
+          "items": {
+            "$ref": "#/$defs/Request"
+          },
+          "maxItems": 3,
+          "title": "Requests",
+          "type": "array"
+        }
+      },
+      "required": [
+        "experiment_id",
+        "kind",
+        "synthetic",
+        "bug_id",
+        "condition",
+        "repetition",
+        "model",
+        "status",
+        "public_test_result",
+        "hidden_test_result",
+        "verification_status",
+        "first_attempt_success",
+        "final_success",
+        "hidden_test_success",
+        "public_pass_hidden_fail",
+        "repair_attempts",
+        "execution_time",
+        "masking_metrics",
+        "exposure_metrics",
+        "token_usage",
+        "cost",
+        "requests"
+      ],
+      "title": "Row",
+      "type": "object"
+    },
+    "Tokens": {
+      "additionalProperties": false,
+      "properties": {
+        "input_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Input Tokens"
+        },
+        "output_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Output Tokens"
+        },
+        "reasoning_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reasoning Tokens"
+        }
+      },
+      "required": [
+        "input_tokens",
+        "output_tokens",
+        "reasoning_tokens"
+      ],
+      "title": "Tokens",
+      "type": "object"
+    }
+  },
+  "items": {
+    "$ref": "#/$defs/Row"
+  },
+  "type": "array"
+}
