@@ -3,12 +3,15 @@
 Available rates average each observed bug's non-infrastructure runs. Planned
 rates count missing or unavailable outcomes as failures. Hidden pass rates
 are therefore conditional on evaluation in the former and joint public and
-hidden success in the latter. The hidden checks do not redefine RQ1–RQ3.
+hidden success in the latter. The separate run_rates describe recorded
+executions and graded patches. They do not supply independent observations
+for the sign tests.
 """
 
 from __future__ import annotations
 
 import json
+from collections import Counter
 from math import comb
 from pathlib import Path
 from statistics import fmean
@@ -50,13 +53,7 @@ def _index(rows: list[dict], ids: list[str]) -> dict:
     experiment, model, kind = identity
     if not experiment or not model or kind not in ("synthetic", "model"):
         raise ValueError("Expected one synthetic or model experiment")
-    # A blocked or failed connection cannot identify an upstream provider.
-    providers = {
-        r.get("provider") for r in rows
-        if r.get("provider") is not None or r["status"] not in ("infra_error", "blocked")
-    }
-    if len(providers) > 1:
-        raise ValueError("Mixed providers")
+    providers = set()
     index = {}
     for row in rows:
         if tuple(row.get(k) for k in fields) != identity or row["synthetic"] is not (
@@ -76,6 +73,14 @@ def _index(rows: list[dict], ids: list[str]) -> dict:
             raise ValueError("Duplicate observation")
         if row["status"] not in ("fixed", "failed", "blocked", "infra_error"):
             raise ValueError("Invalid run status")
+        # Old rows could record a successful retry after a transport error.
+        # Exclude the entire slot from available outcomes regardless of its last response.
+        if any(req["outcome"] == "call_error" for req in row.get("requests", [])):
+            row = dict(row, status="infra_error")
+        if row.get("provider") is not None or row["status"] not in ("infra_error", "blocked"):
+            providers.add(row.get("provider"))
+        if len(providers) > 1:
+            raise ValueError("Mixed providers")
         if row["status"] != "infra_error":
             if not all(
                 isinstance(row[k], bool) for k in (_FIRST, _FINAL, "public_pass_hidden_fail")
@@ -87,20 +92,41 @@ def _index(rows: list[dict], ids: list[str]) -> dict:
                 raise ValueError("Invalid hidden outcome")
             if (row[_FIRST] and not row[_FINAL]) or (row[_FINAL] and row["status"] != "fixed"):
                 raise ValueError("Inconsistent public outcome")
+            hidden = row["hidden_test_success"]
+            if (
+                (hidden is not None and not row[_FINAL])
+                or row["public_pass_hidden_fail"] != (row[_FINAL] and hidden is False)
+                or (
+                    "hidden_test_result" in row
+                    and {"passed": True, "failed": False}.get(row["hidden_test_result"]) != hidden
+                )
+            ):
+                raise ValueError("Inconsistent hidden outcome")
         index[key] = row
     return index
+
+
+def _fraction(numerator: int, denominator: int) -> dict:
+    return {
+        "numerator": numerator,
+        "denominator": denominator,
+        "rate": numerator / denominator if denominator else None,
+    }
 
 
 def _condition(index: dict, ids: list[str], condition: str) -> tuple[dict, dict]:
     by_bug = {bid: [] for bid in ids}
     planned = len(ids) * len(_REPETITIONS)
     missing = errors = 0
+    outcomes = Counter()
     for bid in ids:
         for rep in _REPETITIONS:
             row = index.get((bid, condition, rep))
             if row is None:
                 missing += 1
-            elif row["status"] == "infra_error":
+                continue
+            outcomes.update(req["outcome"] for req in row.get("requests", []))
+            if row["status"] == "infra_error":
                 errors += 1
             else:
                 by_bug[bid].append(row)
@@ -118,17 +144,34 @@ def _condition(index: dict, ids: list[str], condition: str) -> tuple[dict, dict]
             "available": fmean(means[metric].values()) if means[metric] else None,
             "planned": sum(sum(v) for v in values.values()) / planned,
         }
+    # Include all recorded slots (including infrastructure errors) in the
+    # overall denominator. Only definitive hidden grades enter the conditional one.
+    recorded = planned - missing
+    public = rates[_FINAL]["positive_runs"]
+    graded = rates["hidden_test_success"]["observed_runs"]
+    joint = rates["hidden_test_success"]["positive_runs"]
+    failed = rates["public_pass_hidden_fail"]["positive_runs"]
     return {
         "planned_runs": planned,
-        "available_runs": planned - missing - errors,
+        "recorded_runs": recorded,
+        "available_runs": recorded - errors,
         "missing_runs": missing,
         "infra_errors": errors,
-        "call_errors": sum(req["outcome"] == "call_error"
-                           for (bid, c, _), r in index.items() if bid in ids and c == condition
-                           for req in r.get("requests", [])),
-        "hidden_infra_errors": sum(r.get("hidden_test_result") == "infra_error"
-                                   for block in by_bug.values() for r in block),
+        "api_requests": outcomes["returned"] + outcomes["call_error"],
+        "valid_responses": outcomes["returned"],
+        "call_errors": outcomes["call_error"],
+        "gateway_blocks": outcomes["gateway_block"],
+        "hidden_infra_errors": sum(
+            r.get("hidden_test_result") == "infra_error" for block in by_bug.values() for r in block
+        ),
+        "ungraded_public_passes": public - graded,
         "rates": rates,
+        "run_rates": {
+            "public_success": _fraction(public, recorded),
+            "public_hidden_success": _fraction(joint, recorded),
+            "public_pass_hidden_fail": _fraction(failed, recorded),
+            "hidden_failure_given_public_pass": _fraction(failed, graded),
+        },
     }, means
 
 
@@ -153,7 +196,8 @@ def _group(index: dict, ids: list[str], primary: bool) -> dict:
     conditions, means = {}, {}
     for condition in _CONDITIONS:
         conditions[condition], means[condition] = _condition(index, ids, condition)
-    complete = all(c["available_runs"] == c["planned_runs"] for c in conditions.values())
+    public_complete = all(c["available_runs"] == c["planned_runs"] for c in conditions.values())
+    complete = public_complete and not any(c["ungraded_public_passes"] for c in conditions.values())
     comparisons = {
         "rq1": _pair(means, "C2", "C0", _FIRST),
         "rq2": _pair(means, "C6", "C2", _FIRST),
@@ -186,6 +230,7 @@ def _group(index: dict, ids: list[str], primary: bool) -> dict:
         }
     return {
         "bug_ids": ids,
+        "public_complete": public_complete,
         "complete": complete,
         "conditions": conditions,
         "comparisons": comparisons,

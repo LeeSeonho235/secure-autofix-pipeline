@@ -135,12 +135,103 @@ def test_hidden_is_distinct_from_public_success():
         synthetic(BUGS[0], "C0", 2, hidden=False),
         synthetic(BUGS[0], "C0", 3, first=False, final=False),
     ]
-    rates = analyze(rows)["groups"]["all"]["conditions"]["C0"]["rates"]
+    condition = analyze(rows)["groups"]["all"]["conditions"]["C0"]
+    rates = condition["rates"]
     assert rates["final_success"]["available"] == 2 / 3
     assert rates["hidden_test_success"]["available"] == 1 / 2
     assert rates["hidden_test_success"]["observed_runs"] == 2
     assert rates["public_pass_hidden_fail"]["available"] == 1 / 3
     assert rates["public_pass_hidden_fail"]["positive_runs"] == 1
+    assert condition["run_rates"] == {
+        "public_success": {"numerator": 2, "denominator": 3, "rate": 2 / 3},
+        "public_hidden_success": {"numerator": 1, "denominator": 3, "rate": 1 / 3},
+        "public_pass_hidden_fail": {"numerator": 1, "denominator": 3, "rate": 1 / 3},
+        "hidden_failure_given_public_pass": {"numerator": 1, "denominator": 2, "rate": 1 / 2},
+    }
+
+
+@pytest.mark.parametrize("final_status", ["fixed", "failed", "infra_error"])
+def test_transport_error_makes_the_same_slot_incomplete_for_any_later_result(final_status):
+    rows = complete()
+    rows[0].update(
+        status=final_status,
+        first_attempt_success=False,
+        final_success=final_status == "fixed",
+        hidden_test_success=True if final_status == "fixed" else None,
+        requests=[{"outcome": "call_error"}, {"outcome": "returned"}],
+    )
+    group = analyze(rows)["groups"]["all"]
+    assert rows[0]["status"] == final_status  # preserve the input evidence
+    assert not group["complete"] and not group["public_complete"] and group["decision"] is None
+    assert group["comparisons"]["rq1"]["p_holm"] is None
+    c = group["conditions"]["C0"]
+    assert c["infra_errors"] == 1 and c["recorded_runs"] == 21 and c["available_runs"] == 20
+    assert c["rates"]["final_success"]["available"] == 1
+    assert c["rates"]["final_success"]["planned"] == 20 / 21
+    assert c["run_rates"]["public_success"]["rate"] == 20 / 21
+    assert c["run_rates"]["hidden_failure_given_public_pass"]["denominator"] == 20
+
+
+def test_count_dispatch_and_responses_separately_including_errors_and_blocks():
+    rows = [
+        dict(synthetic(BUGS[0], "C2", 1, first=False),
+             requests=[{"outcome": "returned"}, {"outcome": "returned"}]),
+        dict(synthetic(BUGS[0], "C2", 2, first=False, final=False),
+             status="infra_error", requests=[{"outcome": "call_error"}] * 3),
+        dict(synthetic(BUGS[0], "C2", 3, first=False, final=False),
+             status="blocked", requests=[{"outcome": "gateway_block"}]),
+    ]
+    c = analyze(rows)["groups"]["all"]["conditions"]["C2"]
+    assert c["api_requests"] == 5 and c["valid_responses"] == 2
+    assert c["call_errors"] == 3 and c["gateway_blocks"] == 1
+    assert c["rates"]["first_attempt_success"]["positive_runs"] == 0
+    assert c["rates"]["final_success"]["available"] == 1 / 2
+    assert c["run_rates"]["public_success"]["rate"] == 1 / 3
+    assert c["run_rates"]["hidden_failure_given_public_pass"]["denominator"] == 1
+
+
+@pytest.mark.parametrize("result", ["not_run", "infra_error"])
+def test_missing_hidden_verdict_preserves_public_score_without_counting_failure(result):
+    rows = complete()
+    rows[0].update(hidden_test_result=result, hidden_test_success=None)
+    group = analyze(rows)["groups"]["all"]
+    assert group["public_complete"] and not group["complete"] and group["decision"] is None
+    c = group["conditions"]["C0"]
+    assert c["ungraded_public_passes"] == 1 and c["hidden_infra_errors"] == int(result == "infra_error")
+    assert c["run_rates"]["public_success"]["rate"] == 1
+    assert c["run_rates"]["public_hidden_success"]["rate"] == 20 / 21
+    assert c["run_rates"]["public_pass_hidden_fail"]["numerator"] == 0
+    assert c["run_rates"]["hidden_failure_given_public_pass"] == {
+        "numerator": 0, "denominator": 20, "rate": 0,
+    }
+
+
+def test_zero_graded_patches_do_not_imply_zero_hidden_failure_rate():
+    rows = [
+        dict(synthetic(BUGS[0], "C0", 1), hidden_test_result="infra_error", hidden_test_success=None),
+        synthetic(BUGS[0], "C0", 2, first=False, final=False),
+    ]
+    conditions = analyze(rows)["groups"]["all"]["conditions"]
+    assert conditions["C0"]["run_rates"]["hidden_failure_given_public_pass"] == {
+        "numerator": 0, "denominator": 0, "rate": None,
+    }
+    assert all(x["rate"] is None for x in conditions["C2"]["run_rates"].values())
+
+
+def test_conditional_rate_describes_patches_and_preserves_bug_means():
+    rows = [
+        synthetic(BUGS[0], "C0", 1, hidden=False),
+        *(synthetic(BUGS[1], "C0", rep) for rep in range(1, 4)),
+    ]
+    c = analyze(rows)["groups"]["all"]["conditions"]["C0"]
+    assert c["run_rates"]["hidden_failure_given_public_pass"]["rate"] == 1 / 4
+    assert c["rates"]["hidden_test_success"]["available"] == 1 / 2
+
+
+def test_reject_hidden_failed_when_no_hidden_verdict():
+    row = dict(synthetic(BUGS[0], "C2", 1, hidden=False), hidden_test_result="infra_error")
+    with pytest.raises(ValueError, match="Inconsistent hidden"):
+        analyze([row])
 
 
 def test_missing_provider_before_dispatch_does_not_hide_errors():
