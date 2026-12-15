@@ -16,8 +16,8 @@ from pathlib import Path
 from ..llm import LLMClient, Messages
 from ..masking import Masker, TokenVault
 from ..masking.legend import build_legend
-from ..masking.varstyle import NOTE, VarStyle
 from ..masking.masker import TOKEN_RE, propagate_min_len, token_entity, value_occurrences
+from ..masking.varstyle import NOTE, VarStyle
 
 log = logging.getLogger("secure_autofix.gateway")
 
