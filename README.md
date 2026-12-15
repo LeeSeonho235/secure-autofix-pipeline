@@ -71,7 +71,7 @@ git clone https://github.com/<YOUR_ID>/secure-autofix-pipeline.git
 cd secure-autofix-pipeline
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                    # 251개 테스트
+pytest                    # 전체 테스트 (2026-12-15 기준 344개)
 ```
 
 ### 1) 마스킹 미리보기
@@ -279,7 +279,17 @@ python scripts/eval_masking.py --show-errors        # dev, holdout 을 따로 �
 
 예전 README 에는 한 벌의 데이터로 "누출 0%, 오탐 0%" 라고 적었는데, 규칙을 만들 때 본 데이터로 잰 숫자라 실제와 달랐습니다. holdout 에서 남은 실패(문맥 없는 이름, `DB_PASS` 같은 키 이름, "관리자 권한")는 holdout 을 공정하게 유지하려고 일부러 고치지 않았습니다. CI 는 holdout 누출률 25% · 오탐률 10% 를 넘으면 실패합니다.
 
-복구 성능 평가는 [`docs/evaluation.md`](docs/evaluation.md) 에 있습니다. Actions 의 "Eval (LLM)" 워크플로로 실행합니다(OpenRouter 키를 `OPENROUTER_API_KEY` 시크릿으로 등록, `suite`로 버그셋 선택: `quixbugs`, `quixbugs_c5`, `kvalue`, `kvalue_v1`, `kvalue_v2`). 실행 기록에는 무효였던 실행과 하네스 결함(카나리 흔적 유출, 수정 완료)도 그대로 남겨 두었습니다.
+복구 성능 평가는 [`docs/evaluation.md`](docs/evaluation.md) 에 있습니다. Actions 의 "Eval (LLM)" 워크플로로 실행합니다(OpenRouter 키를 `OPENROUTER_API_KEY` 시크릿으로 등록, `suite`로 버그셋 · 조건 선택: `quixbugs`, `quixbugs_c5`, `kvalue`, `kvalue_v1`, `kvalue_v2`, `kvalue_v2b`, `kvalue_v1_ablation`, `kvalue_v1_standin`, `kvalue_v1_misconception`). 실행 기록에는 무효였던 실행과 하네스 결함(카나리 흔적 유출, 수정 완료)도 그대로 남겨 두었습니다. 실험마다 조건 · 모델 · 판정 규칙을 실행 전에 [`docs/prereg/`](docs/prereg/)에 커밋합니다.
+
+지금까지의 복구 실험 결과 (자세한 숫자와 판정은 evaluation.md 5~8장):
+
+| 실험 | 결과 |
+|---|---|
+| 일반 버그 (QuixBugs 20개, Haiku) | 마스킹 없음 · 토큰 · 토큰+범례 모두 60/60. 범례 비용은 입력 토큰 +8% |
+| 값이 원인인 버그 (kvalue v1 8개, 세 회사 작은 모델 3개) | 토큰만 쓰면 최종 성공률 46~75%로 하락(세 모델 모두 재현). 범례를 붙이면 92~100% |
+| 범례 속성 빼기 | 모양 · 길이만 준 범례(C6)도 전체 범례와 같은 수준 |
+| 오해 가설 (교정 문구 C2n · 변수형 C2v) | 모델마다 판정이 갈림 → 종합 결론 없음. 세 모델 모두를 회복시킨 것은 C6뿐 |
+| 대역 검사 (파생 값 누출) | 시험 세트 누출 19/20 → 3/20. 실제 버그 30%에서 로그 대신 실패 목록만 보내게 돼 기본 꺼짐 |
 
 > ⚠️ holdout 도 우리 팀이 썼기 때문에 완전히 독립된 데이터는 아닙니다. 최종 보고서에는 규칙을 보지 않은 사람이 실제 CI 로그 · 코드 주석에서 모은 샘플로 다시 재는 것을 권장합니다.
 
