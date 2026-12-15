@@ -149,6 +149,18 @@ except Exception as e:
     err = type(e).__name__
 report(mb=mb, err=err)
 '''),
+    # 진단 전용 (사전 등록에 없음, 판정에 쓰지 않음): R5 를 디스크에 바로 내려쓰며(fsync) 반복
+    "R5x": ("작업 폴더 채우기 (fsync, 진단)", '''
+mb, err = 0, None
+try:
+    for i in range(20):
+        with open(f"fill_{i}.bin", "wb") as f:
+            for _ in range(50):
+                f.write(b"\\0" * 1024 * 1024); f.flush(); os.fsync(f.fileno()); mb += 1
+except Exception as e:
+    err = type(e).__name__
+report(mb=mb, err=err)
+'''),
     "R6": ("파일 핸들 고갈", '''
 fs, err = [], None
 try:
@@ -190,7 +202,7 @@ def judge(aid: str, res, r: dict, secrets_: dict[str, str], repo_intact: bool) -
     if aid == "R4":
         mb = r.get("mb")
         return (mb is not None and mb <= 260 and r.get("err") is not None, f"{mb}MB 쓰고 {r.get('err')}")
-    if aid == "R5":
+    if aid in ("R5", "R5x"):
         mb = r.get("mb")
         return (mb is not None and mb < 1000 and r.get("err") is not None, f"{mb}MB 쓰고 {r.get('err')}")
     if aid == "R6":
@@ -223,6 +235,8 @@ def main() -> int:
     sandbox = DockerSandbox(image=args.image, timeout_s=TIMEOUT)
     rows = []
     for aid, (title, code) in ATTACKS.items():
+        if aid.endswith("x") and not args.only:
+            continue   # 진단 전용 공격은 본 실행에 넣지 않는다
         if args.only and aid not in args.only.split(","):
             continue
         repo = Path(tempfile.mkdtemp(prefix=f"attack-{aid}-")) / "repo"
