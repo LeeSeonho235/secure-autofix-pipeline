@@ -139,7 +139,8 @@ def make_standins(values: Iterable[tuple[str, str]], level: str, rng: random.Ran
     """여러 값의 대역을 한 번에 만든다. 숨긴 글자열이 같은 값끼리는 같은 대역 글자를 쓴다.
     반환: ([(엔티티, 진짜, 대역)], 대역을 못 만든 엔티티). 긴 값부터 정렬해 돌려준다."""
     groups: dict[str, list[tuple[str, str, list[int]]]] = {}
-    for entity, value in values:
+    # 정렬해서 돈다: 집합 순서는 프로세스마다 달라(문자열 해시 무작위화) seed 를 줘도 대역이 달라진다
+    for entity, value in sorted(values):
         keep = _public_positions(entity, value, level)
         pos = [i for i, ch in enumerate(value) if i not in keep and _eligible(ch)]
         # 영문은 소문자로 묶는다: 대소문자만 다른 값(Kim.Park@… 와 kim.park@…)도 같은 대역을 쓰고,

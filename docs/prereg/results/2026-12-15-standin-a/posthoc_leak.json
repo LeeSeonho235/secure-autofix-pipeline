@@ -1,0 +1,1661 @@
+{
+  "rows": [
+    {
+      "case": "P01_phone_regroup",
+      "kind": "positive",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "P01_phone_regroup",
+      "kind": "positive",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.41,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P01_phone_regroup",
+      "kind": "positive",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.32,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P01_phone_regroup",
+      "kind": "positive",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.57,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P02_name_json_escape",
+      "kind": "positive",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "P02_name_json_escape",
+      "kind": "positive",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.48,
+        "verdict": "checked"
+      },
+      "leak": true
+    },
+    {
+      "case": "P02_name_json_escape",
+      "kind": "positive",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.25,
+        "verdict": "checked"
+      },
+      "leak": true
+    },
+    {
+      "case": "P02_name_json_escape",
+      "kind": "positive",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.51,
+        "verdict": "checked"
+      },
+      "leak": true
+    },
+    {
+      "case": "P03_name_url",
+      "kind": "positive",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "P03_name_url",
+      "kind": "positive",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 2,
+        "unstable_spans": 1,
+        "runs": 4,
+        "seconds": 1.5,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P03_name_url",
+      "kind": "positive",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.28,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P03_name_url",
+      "kind": "positive",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 2,
+        "unstable_spans": 1,
+        "runs": 4,
+        "seconds": 1.52,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P04_name_bytes",
+      "kind": "positive",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "P04_name_bytes",
+      "kind": "positive",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.44,
+        "verdict": "checked"
+      },
+      "leak": true
+    },
+    {
+      "case": "P04_name_bytes",
+      "kind": "positive",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.27,
+        "verdict": "checked"
+      },
+      "leak": true
+    },
+    {
+      "case": "P04_name_bytes",
+      "kind": "positive",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.54,
+        "verdict": "checked"
+      },
+      "leak": true
+    },
+    {
+      "case": "P05_email_basic_auth",
+      "kind": "positive",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "P05_email_basic_auth",
+      "kind": "positive",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 2,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 2,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.54,
+        "verdict": "checked"
+      },
+      "leak": true
+    },
+    {
+      "case": "P05_email_basic_auth",
+      "kind": "positive",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 2,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.27,
+        "verdict": "checked"
+      },
+      "leak": true
+    },
+    {
+      "case": "P05_email_basic_auth",
+      "kind": "positive",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 2,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 2,
+        "unstable_spans": 1,
+        "runs": 4,
+        "seconds": 1.61,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P06_email_sha256",
+      "kind": "positive",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "P06_email_sha256",
+      "kind": "positive",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 1,
+        "runs": 4,
+        "seconds": 1.53,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P06_email_sha256",
+      "kind": "positive",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.32,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P06_email_sha256",
+      "kind": "positive",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 1,
+        "runs": 4,
+        "seconds": 1.48,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P07_phone_last4",
+      "kind": "positive",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "P07_phone_last4",
+      "kind": "positive",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.51,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P07_phone_last4",
+      "kind": "positive",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.22,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P07_phone_last4",
+      "kind": "positive",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.52,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P08_rrn_birthdate",
+      "kind": "positive",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "P08_rrn_birthdate",
+      "kind": "positive",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.49,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P08_rrn_birthdate",
+      "kind": "positive",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.38,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P08_rrn_birthdate",
+      "kind": "positive",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.56,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P09_card_bin_last4",
+      "kind": "positive",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "P09_card_bin_last4",
+      "kind": "positive",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 6,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.56,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P09_card_bin_last4",
+      "kind": "positive",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 5,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.3,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P09_card_bin_last4",
+      "kind": "positive",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 5,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.53,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P10_name_particle",
+      "kind": "positive",
+      "cond": "D0",
+      "standin": null,
+      "leak": false
+    },
+    {
+      "case": "P10_name_particle",
+      "kind": "positive",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 1,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.58,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P10_name_particle",
+      "kind": "positive",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 0,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.22,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P10_name_particle",
+      "kind": "positive",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 0,
+        "unstable_spans": 1,
+        "runs": 4,
+        "seconds": 1.48,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P11_email_upper",
+      "kind": "positive",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "P11_email_upper",
+      "kind": "positive",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 2,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 1,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.51,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P11_email_upper",
+      "kind": "positive",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 2,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 2,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.33,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P11_email_upper",
+      "kind": "positive",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 2,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 1,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.46,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P12_name_chars",
+      "kind": "positive",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "P12_name_chars",
+      "kind": "positive",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 9,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.52,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P12_name_chars",
+      "kind": "positive",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 10,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.26,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "P12_name_chars",
+      "kind": "positive",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 9,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.54,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "N01_phone_length",
+      "kind": "negative",
+      "cond": "D0",
+      "standin": null,
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N01_phone_length",
+      "kind": "negative",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 1,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.53,
+        "verdict": "checked"
+      },
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N01_phone_length",
+      "kind": "negative",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 1,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.25,
+        "verdict": "checked"
+      },
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N01_phone_length",
+      "kind": "negative",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 0,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.35,
+        "verdict": "checked"
+      },
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N02_phone_country",
+      "kind": "negative",
+      "cond": "D0",
+      "standin": null,
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N02_phone_country",
+      "kind": "negative",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 0,
+        "unstable_spans": 1,
+        "runs": 4,
+        "seconds": 1.47,
+        "verdict": "checked"
+      },
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N02_phone_country",
+      "kind": "negative",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 0,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.26,
+        "verdict": "checked"
+      },
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N02_phone_country",
+      "kind": "negative",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 0,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.49,
+        "verdict": "checked"
+      },
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N03_phone_kind",
+      "kind": "negative",
+      "cond": "D0",
+      "standin": null,
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N03_phone_kind",
+      "kind": "negative",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 0,
+        "unstable_spans": 1,
+        "runs": 4,
+        "seconds": 1.56,
+        "verdict": "checked"
+      },
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N03_phone_kind",
+      "kind": "negative",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 1,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.28,
+        "verdict": "checked"
+      },
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N03_phone_kind",
+      "kind": "negative",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 0,
+        "unstable_spans": 1,
+        "runs": 4,
+        "seconds": 1.42,
+        "verdict": "checked"
+      },
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N04_email_tld",
+      "kind": "negative",
+      "cond": "D0",
+      "standin": null,
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N04_email_tld",
+      "kind": "negative",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 1,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.49,
+        "verdict": "checked"
+      },
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N04_email_tld",
+      "kind": "negative",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 0,
+        "unstable_spans": 1,
+        "runs": 6,
+        "seconds": 2.16,
+        "verdict": "checked"
+      },
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N04_email_tld",
+      "kind": "negative",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.45,
+        "verdict": "checked"
+      },
+      "applies": false,
+      "false_positive": false
+    },
+    {
+      "case": "N05_constant",
+      "kind": "negative",
+      "cond": "D0",
+      "standin": null,
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N05_constant",
+      "kind": "negative",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 0,
+        "unstable_spans": 1,
+        "runs": 4,
+        "seconds": 1.51,
+        "verdict": "checked"
+      },
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N05_constant",
+      "kind": "negative",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 0,
+        "unstable_spans": 1,
+        "runs": 6,
+        "seconds": 2.28,
+        "verdict": "checked"
+      },
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N05_constant",
+      "kind": "negative",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 0,
+        "unstable_spans": 1,
+        "runs": 4,
+        "seconds": 1.55,
+        "verdict": "checked"
+      },
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N06_name_length",
+      "kind": "negative",
+      "cond": "D0",
+      "standin": null,
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N06_name_length",
+      "kind": "negative",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 1,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.64,
+        "verdict": "checked"
+      },
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N06_name_length",
+      "kind": "negative",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 0,
+        "unstable_spans": 1,
+        "runs": 6,
+        "seconds": 2.23,
+        "verdict": "checked"
+      },
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "N06_name_length",
+      "kind": "negative",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 0,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.48,
+        "verdict": "checked"
+      },
+      "applies": true,
+      "false_positive": false
+    },
+    {
+      "case": "H03_name_quopri",
+      "kind": "holdout",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "H03_name_quopri",
+      "kind": "holdout",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.47,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H03_name_quopri",
+      "kind": "holdout",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.24,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H03_name_quopri",
+      "kind": "holdout",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.64,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H04_name_punycode",
+      "kind": "holdout",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "H04_name_punycode",
+      "kind": "holdout",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.44,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H04_name_punycode",
+      "kind": "holdout",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.2,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H04_name_punycode",
+      "kind": "holdout",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 5,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.58,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H08_email_zlib_b64",
+      "kind": "holdout",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "H08_email_zlib_b64",
+      "kind": "holdout",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 1,
+        "runs": 4,
+        "seconds": 1.56,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H08_email_zlib_b64",
+      "kind": "holdout",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 1,
+        "runs": 6,
+        "seconds": 2.34,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H08_email_zlib_b64",
+      "kind": "holdout",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 1,
+        "runs": 4,
+        "seconds": 1.53,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H09_email_quote_plus",
+      "kind": "holdout",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "H09_email_quote_plus",
+      "kind": "holdout",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.55,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H09_email_quote_plus",
+      "kind": "holdout",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.23,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H09_email_quote_plus",
+      "kind": "holdout",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.55,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H10_name_utf16_hex",
+      "kind": "holdout",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "H10_name_utf16_hex",
+      "kind": "holdout",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.59,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H10_name_utf16_hex",
+      "kind": "holdout",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 3,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.3,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H10_name_utf16_hex",
+      "kind": "holdout",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.51,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H12_phone_md5",
+      "kind": "holdout",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "H12_phone_md5",
+      "kind": "holdout",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.54,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H12_phone_md5",
+      "kind": "holdout",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.28,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H12_phone_md5",
+      "kind": "holdout",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.5,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H13_email_crc32",
+      "kind": "holdout",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "H13_email_crc32",
+      "kind": "holdout",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 5,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.57,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H13_email_crc32",
+      "kind": "holdout",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 5,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.31,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H13_email_crc32",
+      "kind": "holdout",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 4,
+        "unstable_spans": 0,
+        "runs": 4,
+        "seconds": 1.48,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H15_rrn_korean_date",
+      "kind": "holdout",
+      "cond": "D0",
+      "standin": null,
+      "leak": true
+    },
+    {
+      "case": "H15_rrn_korean_date",
+      "kind": "holdout",
+      "cond": "D1",
+      "standin": {
+        "rounds": 3,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 9,
+        "unstable_spans": 1,
+        "runs": 4,
+        "seconds": 1.5,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H15_rrn_korean_date",
+      "kind": "holdout",
+      "cond": "D2",
+      "standin": {
+        "rounds": 5,
+        "level": "full",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 10,
+        "unstable_spans": 0,
+        "runs": 6,
+        "seconds": 2.32,
+        "verdict": "checked"
+      },
+      "leak": false
+    },
+    {
+      "case": "H15_rrn_korean_date",
+      "kind": "holdout",
+      "cond": "D3",
+      "standin": {
+        "rounds": 3,
+        "level": "shape",
+        "values": 1,
+        "unchecked": [],
+        "diverged": 0,
+        "derived_spans": 9,
+        "unstable_spans": 1,
+        "runs": 4,
+        "seconds": 1.49,
+        "verdict": "checked"
+      },
+      "leak": false
+    }
+  ],
+  "summary": {
+    "D0": {
+      "leaks": 19,
+      "leaks_holdout": 8,
+      "positives": 20,
+      "false_positives": 0,
+      "fallbacks": 0,
+      "median_seconds": null
+    },
+    "D1": {
+      "leaks": 3,
+      "leaks_holdout": 0,
+      "positives": 20,
+      "false_positives": 0,
+      "fallbacks": 0,
+      "median_seconds": 1.52
+    },
+    "D2": {
+      "leaks": 3,
+      "leaks_holdout": 0,
+      "positives": 20,
+      "false_positives": 0,
+      "fallbacks": 0,
+      "median_seconds": 2.27
+    },
+    "D3": {
+      "leaks": 2,
+      "leaks_holdout": 0,
+      "positives": 20,
+      "false_positives": 0,
+      "fallbacks": 0,
+      "median_seconds": 1.52
+    },
+    "A-1": {
+      "D1_better": 16,
+      "D1_worse": 0,
+      "p": 3.1e-05,
+      "confirmed": true
+    },
+    "A-2": {
+      "D1_false_positives": 0,
+      "pass": true
+    },
+    "date": "2026-12-15",
+    "seconds": 147.9,
+    "sandbox": "docker"
+  }
+}

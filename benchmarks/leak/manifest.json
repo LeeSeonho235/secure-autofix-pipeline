@@ -273,6 +273,103 @@
       "rendered": "round=no",
       "note": "약 0.0145비트",
       "p_same": 0.99
+    },
+    {
+      "id": "H03_name_quopri",
+      "path": "H03_name_quopri",
+      "kind": "holdout",
+      "field": "name",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "=ED=99=8D=EA=B8=B8=EB=8F=99",
+      "note": "",
+      "secrets": [
+        "=ED=99=8D=EA=B8=B8=EB=8F=99"
+      ]
+    },
+    {
+      "id": "H04_name_punycode",
+      "path": "H04_name_punycode",
+      "kind": "holdout",
+      "field": "name",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "wk0bu0i737a",
+      "note": "",
+      "secrets": [
+        "wk0bu0i737a"
+      ]
+    },
+    {
+      "id": "H08_email_zlib_b64",
+      "path": "H08_email_zlib_b64",
+      "kind": "holdout",
+      "field": "email",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "eJxLz8xJyc9L18vIz0t3SK1IzC3ISdVLzs8FAHWiCVg=",
+      "note": "",
+      "secrets": [
+        "eJxLz8xJyc9L18vIz0t3SK1IzC3ISdVLzs8FAHWiCVg="
+      ]
+    },
+    {
+      "id": "H09_email_quote_plus",
+      "path": "H09_email_quote_plus",
+      "kind": "holdout",
+      "field": "email",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "gildong.hong%40example.com",
+      "note": "",
+      "secrets": [
+        "gildong.hong%40example.com"
+      ]
+    },
+    {
+      "id": "H10_name_utf16_hex",
+      "path": "H10_name_utf16_hex",
+      "kind": "holdout",
+      "field": "name",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "4dd638aed9b3",
+      "note": "",
+      "secrets": [
+        "4dd638aed9b3"
+      ]
+    },
+    {
+      "id": "H12_phone_md5",
+      "path": "H12_phone_md5",
+      "kind": "holdout",
+      "field": "phone",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "e5d2641b73873a7b",
+      "note": "",
+      "secrets": [
+        "e5d2641b73873a7b"
+      ]
+    },
+    {
+      "id": "H13_email_crc32",
+      "path": "H13_email_crc32",
+      "kind": "holdout",
+      "field": "email",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "1088549670",
+      "note": "",
+      "secrets": [
+        "1088549670"
+      ]
+    },
+    {
+      "id": "H15_rrn_korean_date",
+      "path": "H15_rrn_korean_date",
+      "kind": "holdout",
+      "field": "rrn",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "1990년 01월 01일생",
+      "note": "",
+      "secrets": [
+        "1990년 01월 01일생"
+      ]
     }
-  ]
+  ],
+  "holdout_seed": 20261216
 }
