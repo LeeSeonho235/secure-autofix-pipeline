@@ -1,0 +1,46 @@
+name: kvalue v3 Docker verification
+
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: "3.12.14"
+      - name: Install locked verification dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/v3"
+          "$RUNNER_TEMP/v3/bin/python" -m pip install --require-hashes --only-binary=:all: -r docker/v3-host.lock
+          "$RUNNER_TEMP/v3/bin/python" -m pip check
+          echo "$RUNNER_TEMP/v3/bin" >> "$GITHUB_PATH"
+      - name: Build the isolated pytest image
+        run: docker build --platform linux/amd64 -f docker/v3.Dockerfile -t secure-autofix-sandbox:py312 docker
+      - name: Verify 28 oracle repairs and the separate hidden tests
+        env:
+          PYTHONPATH: src
+        run: |
+          python scripts/validate_kvalue_v3.py --oracle --out eval_out/v3/oracle.json
+          python scripts/eval_kvalue_v3.py verify --runner docker --out eval_out/v3/hidden.json
+      - name: Check all results and export only aggregate counts and image metadata
+        run: |
+          image_id="$(docker image inspect --format '{{.Id}}' secure-autofix-sandbox:py312)"
+          python docker/v3_report.py "$image_id"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: kvalue-v3-verification
+          path: eval_out/v3/summary.json
+          if-no-files-found: error
+          retention-days: 14
