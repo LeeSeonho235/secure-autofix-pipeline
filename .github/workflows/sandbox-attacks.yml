@@ -4,9 +4,6 @@ name: Sandbox attacks
 
 on:
   workflow_dispatch:
-  # 임시: main 에 들어가기 전 실험 브랜치에서 한 번 돌리기 위한 트리거 (병합 전에 지운다)
-  push:
-    branches: [exp/sandbox-attacks]
 
 permissions:
   contents: read
@@ -27,8 +24,7 @@ jobs:
       - name: 공격 실행
         run: |
           df -h / | tail -1
-          # 임시: R5 원인 진단 실행 (판정에 쓰지 않음, 본 실행은 run 49528444433)
-          python scripts/eval_sandbox_attacks.py --out eval_sandbox --only R5x --diagnose
+          python scripts/eval_sandbox_attacks.py --out eval_sandbox
           df -h / | tail -1
           cat eval_sandbox/summary.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
