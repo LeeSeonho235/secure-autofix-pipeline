@@ -93,6 +93,7 @@ class PublicChecks:
         self.expected = {f"tests.test_cases::test_case_{i}": "failed" if c["regression"] else "passed"
                          for i, c in enumerate(record["cases"], 1)}
         self.started = False
+        self.unavailable = False
 
     def complete(self, result):
         xml = result.reports.get("junit.xml")
@@ -101,11 +102,15 @@ class PublicChecks:
 
     def run(self, workdir, command, canary=None):
         result = self.sandbox.run(workdir, command, canary=canary)
+        report = parse_junit(result.reports.get("junit.xml"))
         if not self.started:
-            before, marker = split_canary(parse_junit(result.reports.get("junit.xml")), canary)
+            before, marker = split_canary(report, canary)
             require(before and before.results == self.expected and marker == "failed"
                     and self.complete(result), "Invalid baseline")
             self.started = True
+        elif result.timed_out or report is None:
+            # Let RepairAgent clean up its candidate before blocking any further dispatch.
+            self.unavailable = True
         return result
 
 
@@ -119,8 +124,8 @@ def evaluate(job, sandbox, client, *, kind="synthetic", rates=None):
                 "Model configuration mismatch")
     bid = job["bug_id"]
     record, files = public_files(bid)
-    gateway = CountedGateway(record, job["condition"], client)
     checks = PublicChecks(sandbox, record)
+    gateway = CountedGateway(record, job["condition"], client, public_checks=checks)
     agent = RepairAgent(gateway, checks, TEST_CMD, max_attempts=job["max_attempts"])
     start = time.monotonic()
     status, verification, hidden = "infra_error", "not_run", "not_run"

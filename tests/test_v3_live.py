@@ -56,6 +56,39 @@ def test_default_dry_run_and_explicit_modes(capsys, monkeypatch):
         cli.main(["new", "--live", "--simulate"])
 
 
+def test_local_only_policy_blocks_before_new_or_resume(monkeypatch):
+    monkeypatch.setenv("EGRESS_MODE", "local_only")
+    for mode in ("new", "resume"):
+        with pytest.raises(cli.Refused, match="Local-only"):
+            cli.main([mode, "--live"])
+
+
+@pytest.mark.parametrize("problem", ["timeout", "missing", "malformed"])
+def test_no_retry_or_next_slot_after_unusable_public_check(tmp_path, monkeypatch, problem):
+    original = simulation.SyntheticSandbox.run
+    count = 0
+
+    def disrupt(self, *args, **kwargs):
+        nonlocal count
+        count += 1
+        result = original(self, *args, **kwargs)
+        if count == 2:
+            if problem == "timeout":
+                result.timed_out = True
+            else:
+                result.reports = {} if problem == "missing" else {"junit.xml": "<broken"}
+        return result
+
+    monkeypatch.setattr(simulation, "scenario_for", lambda job: "retry")
+    monkeypatch.setattr(simulation.SyntheticSandbox, "run", disrupt)
+    out = tmp_path / "run.json"
+    assert cli.main(["new", *options(tmp_path / "state.sqlite", out), "--limit", "2"]) == 1
+    summary = read(out)
+    assert count == 2 and summary["executed"] == summary["api_requests"] == 1
+    assert summary["pause_reason"] == "public_infra" and summary["uncertain_requests"] == 0
+    assert summary["rows"][0]["status"] == "infra_error"
+
+
 @pytest.mark.parametrize("value", [None, True, 1.0, "", "0", "-1", "1e2", "1.0000000001", "NaN", "inf"])
 def test_requires_separate_positive_explicit_live_approval(value):
     doc = cli.approval_template(COMMIT, IMAGE)

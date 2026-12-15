@@ -19,6 +19,7 @@ from kvalue_v3.openrouter import BASE, MAXIMUM, NUSD, RATES, Router, config
 from kvalue_v3.plan import plan, validate_plan
 from kvalue_v3.runner import catalog, evaluate, public_files
 
+from secure_autofix.llm import egress
 from secure_autofix.sandbox import DockerSandbox
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -119,9 +120,10 @@ def execute(ledger, *, limit, image, key=None):
         ledger.finish(row)
         if ledger.paused:
             break
-        if client.stop or row["status"] == "infra_error" or (
-            limit == ledger.executed and job != ledger.jobs[-1]
-        ):
+        if client.stop or row["status"] == "infra_error":
+            ledger.pause("preflight" if client.stop else "public_infra")
+            break
+        if limit == ledger.executed and job != ledger.jobs[-1]:
             ledger.pause()
             break
 
@@ -170,6 +172,8 @@ def main(argv=None):
           "Import permitted only for synthetic resume")
     check(args.acknowledge is None or args.mode == "resume", "Review only applies to resume")
     if args.live:
+        check(args.mode == "status" or egress.mode() != "local_only",
+              "Local-only egress policy prohibits paid dispatch")
         check("GITHUB_ACTIONS" not in os.environ and "CI" not in os.environ
               and sys.platform == "linux" and not os.getenv("LLM_EXTRA_BODY")
               and args.state is None and args.out is None, "Live mode requires the original local Linux host")

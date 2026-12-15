@@ -132,7 +132,7 @@ class CounterClient:
 
 
 class CountedGateway(SecureGateway):
-    def __init__(self, record, condition, client=None):
+    def __init__(self, record, condition, client=None, *, public_checks=None):
         if condition not in ("C0", "C2", "C2v", "C6"):
             raise ValueError("Invalid masking condition")
         counter = CounterClient(record, condition, client)
@@ -140,9 +140,12 @@ class CountedGateway(SecureGateway):
                          legend="shape" if condition == "C6" else False,
                          token_style="var" if condition == "C2v" else "token")
         self.requests = counter.requests
+        self.public_checks = public_checks
         self.leftover = self.in_patch = self.unknown = self.overlap = 0
 
     def chat(self, messages, vault, **kwargs):
+        if self.public_checks is not None and self.public_checks.unavailable:
+            raise PreDispatchStop
         try:
             response = super().chat(messages, vault=vault, **kwargs)
         except PermissionError:

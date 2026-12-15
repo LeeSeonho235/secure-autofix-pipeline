@@ -23,6 +23,7 @@ _REASONS = {
     "missing_cost", "provider_mismatch", "model_mismatch", "token_limit",
     "overcharge", "invalid_response", "transport",
 }
+_RESUMABLE = {"manual", "preflight", "public_infra"}
 
 
 class LedgerError(RuntimeError):
@@ -149,7 +150,7 @@ class Ledger:
         self.summary()  # Check stored identities, sequence and closed result schema.
         if self.new or self.restore is not None:
             self._seal()
-        if self._reason() == "manual" and not self.inspect:
+        if self._reason() in _RESUMABLE and not self.inspect:
             with self._write():
                 self.db.execute("UPDATE experiment SET pause=NULL")
 
@@ -194,10 +195,10 @@ class Ledger:
     def paused(self):
         return self._reason() is not None
 
-    def pause(self):
-        _require(self.job is None and not self.paused)
+    def pause(self, reason="manual"):
+        _require(self.job is None and not self.paused and reason in _RESUMABLE)
         with self._write():
-            self.db.execute("UPDATE experiment SET pause='manual'")
+            self.db.execute("UPDATE experiment SET pause=?", (reason,))
 
     def acknowledge(self):
         """Resume *after* review. No refund, reservation release or replay."""
