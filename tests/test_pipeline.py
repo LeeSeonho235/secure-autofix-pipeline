@@ -316,3 +316,16 @@ def test_agent_rejects_patch_that_hardcodes_masked_value(tmp_path):
     assert result.status == "failed"
     err = result.attempts[0].error
     assert "가려진 값을 코드에 직접" in err and "CARD" in err and "378282246310005" not in err  # pii-ok
+
+
+def test_introduced_secrets_detects_hardcoded_short_name():
+    """3글자 이름을 패치에 하드코딩해도 잡는다. 다른 낱말 속 글자는 세지 않는다."""
+    from secure_autofix.agent.repair_loop import introduced_secrets
+    from secure_autofix.masking import TokenVault
+    v = TokenVault()
+    v.tokenize("NAME", "홍길동")  # pii-ok
+    before = "def owner():\n    return load()\n"
+    hard = 'def owner():\n    return "홍길동"\n'  # pii-ok
+    assert introduced_secrets({"a.py": (before, hard)}, v) == ["NAME"]
+    novel = '# 홍길동전 참고\ndef owner():\n    return load()\n'  # pii-ok
+    assert introduced_secrets({"a.py": (before, novel)}, v) == []

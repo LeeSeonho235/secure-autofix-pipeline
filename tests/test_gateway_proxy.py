@@ -48,8 +48,12 @@ def test_gateway_blocks_when_raw_value_leaks():
     vault = TokenVault()
     vault.tokenize("SECRET", "topsecretvalue")
     gw = SecureGateway(echo_llm(), Masker(detectors=[_BrokenDetector()]))
+    # vault 에 있는 값은 탐지기가 놓쳐도 전파로 가려진다
+    assert "topsecretvalue" not in gw.chat([{"role": "user", "content": "leak topsecretvalue"}],
+                                           vault=vault).masked_messages[0]["content"]
+    # 전파는 더 긴 낱말 속 글자를 건드리지 않는다 → 이중 안전장치가 전송을 막아야 한다
     with pytest.raises(PermissionError):
-        gw.chat([{"role": "user", "content": "leak topsecretvalue"}], vault=vault)
+        gw.chat([{"role": "user", "content": "leak xtopsecretvaluex"}], vault=vault)
 
 
 KEY_A, KEY_B = "team-a-key-0000000000", "team-b-key-0000000000"
@@ -315,3 +319,14 @@ def test_local_only_blocks_name_resolving_to_public_ip(monkeypatch):
     with pytest.raises(egress.EgressBlocked):
         client.complete([{"role": "user", "content": "x"}])
     assert sent == []
+
+
+def test_leak_guard_catches_short_korean_name():
+    """누출 검사도 3글자 이름을 본다. 조사가 붙은 경우도 포함."""
+    v = TokenVault()
+    v.tokenize("NAME", "홍길동")  # pii-ok
+    gw = SecureGateway(ScriptedLLM(["ok"]))
+    for leaked in ["assert owner() == '홍길동'", "홍길동이 주문"]:  # pii-ok
+        with pytest.raises(PermissionError):
+            gw._assert_no_leak([{"role": "user", "content": leaked}], v)
+    gw._assert_no_leak([{"role": "user", "content": "소설 홍길동전"}], v)  # pii-ok  다른 낱말은 막지 않는다

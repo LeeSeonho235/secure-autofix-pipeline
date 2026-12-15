@@ -19,6 +19,7 @@ from pathlib import Path
 import httpx
 
 from ..masking import TokenVault
+from ..masking.masker import propagate_min_len, token_entity, value_occurrences
 from ..proxy.gateway import SecureGateway
 from ..sandbox import Sandbox, SandboxResult
 from .collector import collect_context
@@ -206,11 +207,18 @@ def introduced_secrets(changes: dict[str, tuple[str, str]], vault: TokenVault) -
     """패치로 새로 생긴 원래 값(마스킹됐던 값)의 엔티티 종류. 원래 파일에 이미 있던 값은 세지 않는다."""
     found: list[str] = []
     for token, value in vault.tokens.items():
-        if len(value) < 6:
+        entity = token_entity(token)                          # [CARD_1_ab12cd] → CARD
+        if len(value) >= 6:
+            def count(text: str, v: str = value) -> int:
+                return text.count(v)
+        elif len(value) >= propagate_min_len(entity):         # 짧은 이름: 낱말로 나온 횟수만 센다
+            def count(text: str, v: str = value, e: str = entity) -> int:
+                return len(value_occurrences(text, v, e))
+        else:
             continue
         for before, after in changes.values():
-            if after.count(value) > before.count(value):
-                found.append(token[1:-1].rsplit("_", 2)[0])   # [CARD_1_ab12cd] → CARD
+            if count(after) > count(before):
+                found.append(entity)
                 break
     return sorted(set(found))
 

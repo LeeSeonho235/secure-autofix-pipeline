@@ -25,6 +25,54 @@ ENTITY_PRIORITY = {
 }
 
 
+# 한 곳에서 잡힌 값을 다른 곳에도 퍼뜨릴 때의 최소 길이. 짧은 값은 다른 낱말 속에서 우연히 나올 수 있어 길게 잡는다.
+# 한국 이름은 대부분 3글자(2글자도 있음)라 따로 둔다. 6으로 두면 이름은 전혀 퍼지지 않는다.
+PROPAGATE_MIN_LEN = {"NAME": 2}
+DEFAULT_PROPAGATE_MIN_LEN = 6
+
+# 이름 바로 뒤에 붙는 조사 · 호칭. 이름 뒤 한글이 이것으로 시작하면 같은 이름으로 본다 (홍길동이, 홍길동님께).
+# 이 목록에 없는 글자가 붙으면 다른 낱말로 본다 (홍길동전).
+NAME_SUFFIXES = (
+    "께서", "에게", "한테", "으로", "하고", "처럼", "보다", "까지", "부터", "에서",
+    "이", "가", "은", "는", "을", "를", "의", "에", "께", "님", "씨", "와", "과", "도", "만", "로", "랑", "야", "아",
+    "군", "양",
+)
+
+
+def propagate_min_len(entity: str) -> int:
+    return PROPAGATE_MIN_LEN.get(entity, DEFAULT_PROPAGATE_MIN_LEN)
+
+
+def _is_hangul(ch: str) -> bool:
+    return "가" <= ch <= "힣"
+
+
+def value_occurrences(text: str, value: str, entity: str) -> list[tuple[int, int]]:
+    """text 안에서 value 가 하나의 낱말로 나오는 위치 (시작, 끝).
+    앞뒤에 글자 · 숫자가 붙어 있으면 더 긴 낱말의 일부로 보고 건너뛴다(12098206382 안의 2098206382).
+    단 이름(NAME)은 뒤에 조사 · 호칭이 붙어도 이름으로 본다(홍길동이 → [NAME]이)."""
+    found: list[tuple[int, int]] = []
+    if not value:
+        return found
+    start = 0
+    while (i := text.find(value, start)) != -1:
+        j = i + len(value)
+        before_ok = i == 0 or not text[i - 1].isalnum()
+        after_ok = j >= len(text) or not text[j].isalnum()
+        if not after_ok and entity == "NAME" and _is_hangul(text[j]):
+            after_ok = text.startswith(NAME_SUFFIXES, j)
+        if before_ok and after_ok:
+            found.append((i, j))
+        start = j
+    return found
+
+
+def token_entity(token: str) -> str:
+    """[CARD_1_ab12cd] → CARD"""
+    m = TOKEN_RE.fullmatch(token)
+    return m.group(1) if m else token.strip("[]").rsplit("_", 2)[0]
+
+
 @dataclass
 class MaskResult:
     text: str
@@ -73,7 +121,8 @@ class Masker:
         self.allowlist = set(allowlist)
         self.entities = set(entities) if entities else None
 
-    def detect(self, text: str) -> list[Span]:
+    def detect(self, text: str, known: Iterable[tuple[str, str]] = ()) -> list[Span]:
+        """known: 이 글 밖에서 이미 잡힌 (엔티티, 값). 같은 세션의 앞 메시지에서 잡힌 값을 이 글에서도 가린다."""
         # 전각 문자(＠, ０１０) 등을 NFKC 로 정규화한 사본에서 탐지하고, 원문 위치로 되돌린다
         norm, offsets = nfkc_with_offsets(text)
         spans: list[Span] = []
@@ -90,30 +139,35 @@ class Masker:
             and (self.entities is None or s.entity in self.entities)
             and not TOKEN_RE.fullmatch(s.value)  # 이미 마스킹된 토큰은 다시 마스킹하지 않음
         ]
-        return self._propagate(text, resolve_overlaps(spans))
+        return self._propagate(text, resolve_overlaps(spans), known)
 
-    @staticmethod
-    def _propagate(text: str, spans: list[Span]) -> list[Span]:
+    def _propagate(self, text: str, spans: list[Span],
+                   known_values: Iterable[tuple[str, str]] = ()) -> list[Span]:
         """한 곳에서 잡힌 값은 같은 글자가 나오는 다른 곳도 가린다.
-        문맥 키워드로만 잡히는 값(예: 사업자번호 10자리)이 다른 줄에서는 평문으로 새는 것을 막는다."""
-        known = {s.value: s for s in spans if len(s.value) >= 6}
+        문맥 키워드로만 잡히는 값(예: 사업자번호 10자리, 문맥 뒤의 이름)이 다른 줄에서는 평문으로 새는 것을 막는다."""
+        known: dict[str, tuple[str, float, str]] = {}
+        for s in spans:
+            if len(s.value) >= propagate_min_len(s.entity):
+                known.setdefault(s.value, (s.entity, s.score, "propagate"))
+        for entity, value in known_values:
+            if value not in self.allowlist and len(value) >= propagate_min_len(entity) \
+                    and (self.entities is None or entity in self.entities):
+                known.setdefault(value, (entity, 1.0, "vault"))
         if not known:
             return spans
         taken = [(s.start, s.end) for s in spans]
+        taken += [m.span() for m in TOKEN_RE.finditer(text)]   # 이미 있는 토큰 안은 건드리지 않는다
         extra: list[Span] = []
-        for value, ref in known.items():
-            start = 0
-            while (i := text.find(value, start)) != -1:
-                j = i + len(value)
-                inside_word = (i > 0 and text[i - 1].isalnum()) or (j < len(text) and text[j].isalnum())
-                if not inside_word and all(j <= a or i >= b for a, b in taken):
-                    extra.append(Span(i, j, ref.entity, value, ref.score, "propagate"))
+        # 긴 값부터: 짧은 값(이름)이 긴 값(이메일 등) 속을 먼저 차지하지 않게
+        for value, (entity, score, source) in sorted(known.items(), key=lambda kv: -len(kv[0])):
+            for i, j in value_occurrences(text, value, entity):
+                if all(j <= a or i >= b for a, b in taken):
+                    extra.append(Span(i, j, entity, value, score, source))
                     taken.append((i, j))
-                start = j
         return sorted(spans + extra, key=lambda s: s.start) if extra else spans
 
     def mask(self, text: str, vault: TokenVault) -> MaskResult:
-        spans = self.detect(text)
+        spans = self.detect(text, known=vault.known_values())
         out, cursor = [], 0
         for s in spans:
             out.append(text[cursor:s.start])
