@@ -1,0 +1,92 @@
+{
+  "date_kst": "2026-12-16",
+  "branch": "feat/kvalue-v3-external-benchmark",
+  "commit": "0fec7983668fb57fdb25151e78e0e5924c83fc2c",
+  "run_url": "https://github.com/LeeSeonho235/secure-autofix-pipeline/actions/runs/49607518825",
+  "job_url": "https://github.com/LeeSeonho235/secure-autofix-pipeline/actions/runs/49607518825/job/152767452818",
+  "conclusion": "success",
+  "ubuntu": "24.04",
+  "python": "3.12.14",
+  "offline_tests_passed": 122,
+  "live_api_requests": 0,
+  "live_spent_nusd": 0,
+  "live_held_nusd": 0,
+  "artifact": {
+    "id": 16912031536,
+    "name": "kvalue-v3-phase5-1",
+    "size_in_bytes": 2270,
+    "digest": "sha256:01be9e6a61078beb225b1facbc203ad5c0ee5da78f7c73fb069e41c537bc5e35",
+    "expires_at": "2026-12-29T17:51:49Z",
+    "member_sha256": {
+      "host.json": "afb40e6c2b5a84d8914674403d8bbcc6c0f9bdcdc0e5d1ab4e9a7ce5c43a1622",
+      "mock.json": "ff35064529c2da111270e49b3a2bb53cb4c9d2149588892ef67df5cfba418a40",
+      "provider-template.json": "46d9c51630c3aaab6efde15922aeb5f869450e6e441337e5f0f6e88f77abfeb0",
+      "study-template.json": "d2aba831af41faa1e4fdc066d95b928ad71054c041457cea1e38613104f9635b"
+    }
+  },
+  "host": {
+    "synthetic": true,
+    "commit": "0fec7983668fb57fdb25151e78e0e5924c83fc2c",
+    "image": "sha256:35e58a9ef761b56339f19578a270b5e47c27bb29edf00c8d27b4e3db5493acd8",
+    "filesystem": "ext4",
+    "sandbox_isolated": true,
+    "lock_exclusive": true,
+    "sqlite_reopened": true,
+    "manual_pause_resumed": true,
+    "api_requests": 0
+  },
+  "mock": {
+    "kind": "provider_check",
+    "experiment_id": "v3-provider-v1",
+    "status": "completed",
+    "api_requests": 1,
+    "review_required": false,
+    "actual_nusd": 2200,
+    "billing_uncertain": false,
+    "spent_nusd": 2200,
+    "held_nusd": 0,
+    "remaining_nusd": 999997800,
+    "synthetic": true,
+    "commit": "0fec7983668fb57fdb25151e78e0e5924c83fc2c",
+    "config_hash": "54b6b0b428c32d70b74e6c90a172d3a9d2e08b870cfb427c529e6c18579b0ffa",
+    "budget_nusd": 1000000000,
+    "key_limit_nusd": null,
+    "maximum_nusd": 7372800,
+    "provider_ok": true,
+    "response_seconds": 0.000669,
+    "model_ok": true,
+    "finish_reason": "stop",
+    "prompt_tokens": 12,
+    "completion_tokens": 2,
+    "reasoning_tokens": 0,
+    "actual_cost": 2.2e-06,
+    "compatible": true,
+    "reason": null
+  },
+  "templates": {
+    "config_identical": true,
+    "provider": {
+      "experiment_id": "v3-provider-v1",
+      "synthetic": false,
+      "commit": "0fec7983668fb57fdb25151e78e0e5924c83fc2c",
+      "max_requests": 1,
+      "max_request_nusd": 7372800,
+      "approved_usd": null,
+      "key_limit_usd": null,
+      "key_limit_confirmed": null
+    },
+    "study": {
+      "experiment_id": "v3-model-v1",
+      "synthetic": false,
+      "plan_hash": "138d22d1470bb9fa2b300b51cb772562df8ff2cd9afc868ef274e25df1b6c03f",
+      "config_hash": "1dd6b31cb70ad1b58bb931b7cd7f256ba5ed7c7e733e6d0690b7f5902d572f05",
+      "commit": "0fec7983668fb57fdb25151e78e0e5924c83fc2c",
+      "image": "sha256:35e58a9ef761b56339f19578a270b5e47c27bb29edf00c8d27b4e3db5493acd8",
+      "approved_usd": null,
+      "slots": 84,
+      "max_requests": 252,
+      "max_request_nusd": 7372800,
+      "max_plan_nusd": 1857945600
+    }
+  }
+}

@@ -1,6 +1,15 @@
 # kvalue_v3 인수인계 · 2026-12-16 KST
 
-## 현재 상태 · 4단계 무과금 통합 검증 완료
+## 현재 상태 · 5단계 무과금 검증 완료, 개인 PC의 Linux 준비 대기
+
+[5단계 보고서와 설치·승인 절차](kvalue_v3_phase5_report.md) · [종료 사유 추가 등록](prereg/2026-12-16-kvalue-v3-finish.md) · [검증 SHA](https://github.com/LeeSeonho235/secure-autofix-pipeline/commit/0fec7983668fb57fdb25151e78e0e5924c83fc2c) · [Actions](https://github.com/LeeSeonho235/secure-autofix-pipeline/actions/runs/49607518825) · [검증 기록](prereg/results/2026-12-16-kvalue-v3-phase5/run.json)
+
+- `8a80d64`에서 본문이 있는 비정상 종료 7종을 수락하는 문제를 재현했다. `43dd3b7`에서 판정을 추가 등록하고 `0fec798`에서 수정했다. 정상 종료 텍스트만 수리기로 넘긴다. `length`와 `content_filter`는 실패와 정책 차단으로 분모에 남기고, 확인된 비용은 오류 응답에서도 보존한다.
+- [독립 호환성 검사](../scripts/check_kvalue_v3_provider.py)는 기본 dry-run이다. `--simulate`는 별도 모의 요청 1회로 끝난다. `new --live --limit 1`은 본실험 첫 슬롯을 사용하므로 연결 확인에 쓰지 않는다. **실제 요청 0회, 지출·보류 0달러, 실모델 관측 없음.** 본실험 예산 2달러는 검토안이다.
+- Windows 관련 테스트 174개 통과, Linux 전용 1개 제외. Ubuntu의 5단계 테스트 122개 통과. Docker 격리, ext4 SQLite 배타 잠금·재개, 서로 다른 두 실험의 미승인 템플릿과 ZIP·JSON 4개 해시를 대조했다. 기존 84개 합성 실행은 반복하지 않았다.
+- PC의 CPU 가상화는 켜져 있으나 WSL과 가상 머신 플랫폼이 비활성이고 Ubuntu·Docker가 없다. Windows 설정 변경, 설치, 재부팅, 실제 승인 파일 작성은 하지 않았다. 영속 호스트의 설치와 무과금 점검, 호환성 검사 별도 승인, 검사 결과 검토, 본실험 별도 승인이 남았다.
+
+## 4단계 기록
 
 [4단계 보고서·실행 절차](kvalue_v3_phase4_report.md) · [추가 사전등록](prereg/2026-12-16-kvalue-v3-live.md) · [검증 SHA](https://github.com/LeeSeonho235/secure-autofix-pipeline/commit/77120795e1ffd4dbe4dc4b67b52a050a0672a851) · [최종 Actions 실행](https://github.com/LeeSeonho235/secure-autofix-pipeline/actions/runs/49589044789) · [다운로드 집계](prereg/results/2026-12-16-kvalue-v3-phase4/recheck/phase4.json)
 
@@ -55,9 +64,9 @@
 
 ## 다음 채팅에서 시작할 작업
 
-1. `git status -sb`와 `git log -6 --oneline`으로 브랜치와 문서 커밋을 확인한다. 실험 기준은 최종 검증 SHA `77120795e1ffd4dbe4dc4b67b52a050a0672a851`다. Git 신규 커밋은 작성자와 커미터 모두 공개용 noreply 주소를 쓴다. 1~4단계 전체를 반복하지 않는다.
-2. 별도 지출 승인 전에는 `python scripts/run_kvalue_v3.py`의 기본 dry-run과 합성 자료만 사용한다. 유료 실험은 [4단계 보고서](kvalue_v3_phase4_report.md)의 영속 Linux 호스트·전용 키 한도·최초 승인 파일·이미지 고정 절차에 따른다. DB나 보조 파일이 없을 때 신규 시작으로 대체하지 않는다. `eval.yml`은 사용하지 않는다.
-3. 대시보드는 [데이터 계약](kvalue_v3/README.md)의 행 키와 `manifest.bugs[].path`, `sources.candidates[].bug_id`를 연결한다. 결과와 별도로 장부의 유실 슬롯·보류 비용을 표시한다. 합성·dry-run·oracle·모델을 구분하고 Hidden 미실행·장애·실패와 미측정 비용을 분리한다. 아직 프론트엔드는 없다.
+1. `git status -sb`와 `git log -6 --oneline`으로 브랜치와 문서 커밋을 확인한다. 검증한 코드 SHA는 `0fec7983668fb57fdb25151e78e0e5924c83fc2c`다. 신규 작성자·커미터 주소는 공개용 noreply를 유지한다. 1~5단계 전체를 반복하지 않는다.
+2. [5단계 보고서](kvalue_v3_phase5_report.md) 순서로 설치 승인과 지출 승인을 구별한다. 영속 Linux 호스트에서 승인 전에는 dry-run·합성 점검만 한다. DB나 보조 파일이 사라져도 신규 시작으로 대체하지 않는다. OneDrive에 장부를 두지 않는다. `eval.yml`은 사용하지 않는다.
+3. [데이터 계약](kvalue_v3/README.md)에 따라 `summary.json`의 `research.complete`와 `research.reasons`를 확인한다. `missing=0`만으로 완료를 선언하지 않는다. 실험 단위는 버그 7개다.
 4. 원본 대조가 필요한 경우에만 `python scripts/build_kvalue_v3.py --check`를 사용한다. 이 PC의 `../kvalue_v3_research/research-email`에 오프라인 원본 캐시가 있다. `--source`로 지정할 수 있다. 조사 폴더는 커밋에 포함하지 않았다.
 
 오탐 1건, C2v에서 괄호형 토큰이 남은 2개 사례, C6의 구조 공개를 유지해 보고한다. 마스킹 대상에 맞춘 표본이라는 한계와 모델의 공개 코드 암기 가능성도 함께 전달한다.
