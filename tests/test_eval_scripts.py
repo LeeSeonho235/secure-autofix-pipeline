@@ -357,3 +357,19 @@ def test_leak_suite_is_reproducible(tmp_path):
         for rel in ("app.py", "tests/test_case.py"):
             assert (tmp_path / "cases" / c["path"] / rel).read_text(encoding="utf-8") == \
                 (LEAK / "cases" / c["path"] / rel).read_text(encoding="utf-8")
+
+
+def test_eval_standin_helpers():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import eval_standin as es
+    assert es.sign_test(8, 0) == pytest.approx(2 / 2 ** 8)
+    assert es.sign_test(0, 0) == 1.0
+    lo, hi = es.binom_region(20, 0.875)
+    assert lo <= 17 <= hi and hi == 20
+    assert es.leaked("x 'ab[LOG_1]' y", ["abcdefgh"]) is False
+    assert es.leaked("x 'abcdef' y", ["abcdefgh"]) is True
+    assert es.leaked("last 4: 1357", ["1357"]) is True
+    vals = {("PHONE", "010-2468-1357"), ("NAME", "박민지")}  # pii-ok 가짜
+    assert es.oracle_leaks("got '0102-4681-357'", vals) == ["PHONE"]  # pii-ok
+    assert es.oracle_leaks("got '010/[LOG_1]'", vals) == []
+    assert es.oracle_leaks('{"n": "\\ubc15\\ubbfc\\uc9c0"}', vals) == ["NAME"]

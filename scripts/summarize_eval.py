@@ -15,7 +15,10 @@ MODE_LABEL = {"none": "C0 마스킹 없음", "token": "C2 토큰", "legend": "C5
 
 def condition(s: dict) -> str:
     if str(s.get("suite", "")).startswith("kvalue"):
-        return f"{s['suite']} · {MODE_LABEL.get(s.get('mask_mode', 'token'), s.get('mask_mode'))}"
+        label = MODE_LABEL.get(s.get("mask_mode", "token"), s.get("mask_mode"))
+        if s.get("standin_k"):
+            label += f" + 대역 검사(k={s['standin_k']}, 대체 {s.get('standin_fallbacks', 0)}/{s.get('standin_checks', 0)})"
+        return f"{s['suite']} · {label}"
     if s.get("fake_pii") and s.get("mask_mode") == "legend":
         return "가짜 PII + " + MODE_LABEL["legend"]
     if not s.get("fake_pii"):

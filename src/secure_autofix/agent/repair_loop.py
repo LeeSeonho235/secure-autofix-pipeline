@@ -33,6 +33,7 @@ from .patcher import (
     unified_diff,
 )
 from .prompts import SYSTEM_PROMPT, build_user_prompt
+from .standin import StandinCheck, failing_ids
 from .verify import TestReport, Verdict, instrument_command, parse_junit, split_canary, verify
 
 log = logging.getLogger("secure_autofix.agent")
@@ -64,6 +65,7 @@ class RepairResult:
     changes: dict[str, tuple[str, str]] = field(default_factory=dict)
     baseline_report: TestReport | None = None
     verification_mode: str = "structured"   # "structured" | "exit_code_only"
+    standin: list[dict] = field(default_factory=list)   # 대역 검사 보고 (로그마다 하나, 값은 없음)
 
     @property
     def fixed(self) -> bool:
@@ -87,13 +89,36 @@ class RepairResult:
 
 class RepairAgent:
     def __init__(self, gateway: SecureGateway, sandbox: Sandbox, test_command: str,
-                 max_attempts: int = 3, policy: PatchPolicy | None = None, test_timeout: int | None = None):
+                 max_attempts: int = 3, policy: PatchPolicy | None = None, test_timeout: int | None = None,
+                 standin: StandinCheck | None = None):
         self.gateway = gateway
         self.sandbox = sandbox
         self.test_command = test_command
         self.max_attempts = max_attempts
         self.policy = policy or PatchPolicy()
         self.test_timeout = test_timeout
+        # 대역 검사(선택): 실패 로그에서 진짜 값에 따라 바뀌는 구간을 가린다 (docs/prereg/2026-12-15-standin-check.md)
+        self.standin = standin
+
+    def _runner(self, command: str, canary: str | None):
+        """대역 검사용 실행 함수: 같은 명령 · 같은 카나리로 돌리고, 카나리를 지운 출력과 실패 목록을 돌려준다."""
+        def run(workdir: Path):
+            res = self.sandbox.run(workdir, command, canary=canary)
+            report, _ = split_canary(parse_junit(res.reports.get("junit.xml")), canary)
+            return scrub(res.output, canary), failing_ids(report), res.exit_code
+        return run
+
+    def _check_log(self, workdir: Path, output: str, report: TestReport | None, exit_code: int,
+                   command: str, canary: str | None, vault: TokenVault, result: RepairResult) -> str:
+        if self.standin is None:
+            return output
+        checked = self.standin.check(workdir, output, failing_ids(report), exit_code,
+                                     self._runner(command, canary), vault, self.gateway.masker,
+                                     real_results=report.results if report is not None else None)
+        result.standin.append(checked.report.to_dict())
+        log.info("대역 검사: %s (대역 %d번, 파생 구간 %d, 잡음 구간 %d)", checked.report.verdict,
+                 checked.report.rounds, checked.report.derived_spans, checked.report.unstable_spans)
+        return checked.text
 
     def run(self, repo: Path, failure_log: str | None = None) -> RepairResult:
         repo = Path(repo).resolve()
@@ -128,6 +153,14 @@ class RepairAgent:
         if base_report is None:
             log.warning("테스트 리포트(JUnit)를 얻지 못해 종료 코드만으로 검증합니다 (구조화 검증 불가)")
         ctx = collect_context(repo, failure_log)
+        if self.standin is not None:
+            if failure_log is not base_output:
+                log.info("대역 검사는 샌드박스에서 직접 만든 실패 로그로만 할 수 있어, 받은 실패 로그 대신 그것을 씁니다")
+            # 프롬프트에 나갈 값을 vault 에 먼저 등록해 대역 대상으로 삼는다 (같은 값 → 같은 토큰이라 결과는 같다)
+            self.gateway.masker.mask(build_user_prompt(ctx, self.test_command), vault)
+            ctx.failure_log = self._check_log(repo, base_output, base_report, baseline.exit_code,
+                                              command, base_canary, vault, result)
+            result.initial_log = ctx.failure_log
         history: list[dict] = []
 
         for n in range(1, self.max_attempts + 1):
@@ -173,9 +206,13 @@ class RepairAgent:
             canary = secrets.token_hex(6) if base_report is not None else None
             attempt.sandbox = self.sandbox.run(candidate, command, canary=canary)
             attempt.sandbox.output = scrub(attempt.sandbox.output, canary)
-            shutil.rmtree(candidate.parent, ignore_errors=True)
             attempt.verdict = verify(base_report, attempt.sandbox.reports.get("junit.xml"),
                                      attempt.sandbox.exit_code, canary)
+            if not attempt.passed and self.standin is not None:
+                # 재시도 프롬프트에 들어갈 패치 후 실패 로그도 같은 검사를 한다
+                attempt.sandbox.output = self._check_log(candidate, attempt.sandbox.output, attempt.verdict.report,
+                                                         attempt.sandbox.exit_code, command, canary, vault, result)
+            shutil.rmtree(candidate.parent, ignore_errors=True)
 
             if attempt.passed:
                 result.status = "fixed"
