@@ -46,7 +46,7 @@ def _digits(v: str) -> str:
 # ── 케이스 정의 ────────────────────────────────────────────────────────────────
 # kind: positive(새면 안 되는 것) · negative(남아야 하는 것) · limit(확률 확인용)
 # render: app.py에 들어갈 표현식 (변수 v). imports: app.py가 쓰는 모듈
-# secrets: positive에서 밖으로 나가면 안 되는 문자열. 각 문자열의 min(6, 길이)글자 이상 조각이 남으면 누출로 센다
+# 정답 문자열 목록(secrets 필드)은 positive에서 밖으로 나가면 안 되는 것. 각 문자열의 min(6, 길이)글자 이상 조각이 남으면 누출로 센다
 # keep: negative에서 가려지면 안 되는 문자열. levels: 이 기대가 적용되는 범례 수준
 CASES = [
     # P: 탐지기가 놓치기 쉬운 파생 값 (고정 12개)
