@@ -1,0 +1,22 @@
+import pytest
+
+import subject
+
+
+def test_case_1():
+    value = 'me@1111111111222222222233333333334444444444555555555.6666666666777777777788888888889999999999000000000.1111111111222222222233333333334444444444555555555.6666666666777777777788888888889999999999000000000.11111111112222222222333333333344444444445555555555.com'
+    with pytest.raises(subject.EmailSyntaxError) as error:
+        subject.check(value)
+    assert str(error.value) == 'The email address is too long after the @-sign (1 character too many).'
+
+
+def test_case_2():
+    value = 'meme@1111111111222222222233333333334444444444555555555.6666666666777777777788888888889999999999000000000.1111111111222222222233333333334444444444555555555.6666666666777777777788888888889999999999000000000.1111111111222222222233333333334444444444555555555.com'
+    with pytest.raises(subject.EmailSyntaxError) as error:
+        subject.check(value)
+    assert str(error.value) == 'The email address is too long (4 characters too many).'
+
+
+def test_case_3():
+    value = 'pilot@example.com'
+    assert subject.check(value) is None

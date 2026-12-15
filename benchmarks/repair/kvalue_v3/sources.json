@@ -1,0 +1,951 @@
+{
+  "candidates": [
+    {
+      "bug_id": "pydantic_luhn_carry",
+      "repository": "pydantic/pydantic",
+      "source_url": "https://github.com/pydantic/pydantic/commit/4f8f9396906a094626b770fb7cc8eecf03770ffe",
+      "buggy_commit": "07271ca5bc89aff88957274d2de1a06b28dd070c",
+      "fixed_commit": "4f8f9396906a094626b770fb7cc8eecf03770ffe",
+      "license": "MIT",
+      "license_url": "https://github.com/pydantic/pydantic/blob/4f8f9396906a094626b770fb7cc8eecf03770ffe/LICENSE",
+      "bug_type": "luhn_double_digit_reduction",
+      "sensitive_data_type": "CARD",
+      "test_origin": "upstream-adapted+team",
+      "upstream_test": "tests/test_types_payment_card_number.py",
+      "license_path": "LICENSE",
+      "overlap_families": [
+        "v1/card_luhn_odd_length",
+        "v2/luhn",
+        "v2b/luhn"
+      ],
+      "decision": "selected",
+      "reproduction_status": "buggy_fail_fixed_pass",
+      "masking_status": "full_input_detected",
+      "selection_reason": "상위 공개 Visa 입력으로 두 배 연산 후 자릿수 합산 누락을 재현한다.",
+      "exclusion_reason": "",
+      "adaptation": "고정본의 VALID_VISA와 Luhn 직접 검사 및 정상 벡터를 결합했다. 예외 클래스만 대체했다. 짧은 19는 팀 음성 대조군이다.",
+      "cases": [
+        {
+          "input": "4050000000000001",
+          "check": "assert subject.PaymentCardNumber.validate_luhn_check_digit(value) == value",
+          "origin": "upstream-adapted",
+          "regression": true,
+          "labels": [
+            "4050000000000001"
+          ]
+        },
+        {
+          "input": "4242424242424242",
+          "check": "assert subject.PaymentCardNumber.validate_luhn_check_digit(value) == value",
+          "origin": "upstream-adapted",
+          "regression": false,
+          "labels": [
+            "4242424242424242"
+          ]
+        },
+        {
+          "input": "19",
+          "check": "with pytest.raises(subject.errors.LuhnValidationError):\n    subject.PaymentCardNumber.validate_luhn_check_digit(value)",
+          "origin": "team",
+          "regression": false,
+          "labels": []
+        }
+      ],
+      "test_evidence": [
+        "4050000000000001",
+        "4242424242424242",
+        "test_validate_luhn_check_digit"
+      ],
+      "upstream_sha256": {
+        "buggy": {
+          "pydantic/types.py": "72babe27ee1453673e1bbb1696b320dea6f9b407da375dd55d89b8d24855baab",
+          "LICENSE": "66badbfe56618ec52ddcbfda62450e43752d16fe1e7cae78d346c7ed10a35306"
+        },
+        "fixed": {
+          "pydantic/types.py": "00c0770c4dfb5a06139b562676665e63f012c36a456985c79c2e3f08259ba625",
+          "LICENSE": "66badbfe56618ec52ddcbfda62450e43752d16fe1e7cae78d346c7ed10a35306",
+          "tests/test_types_payment_card_number.py": "f78d885446040c00297c7148ad77c86e7889691e58abb887f5b3c497cad11d85"
+        }
+      },
+      "masking_counts": {
+        "triggers": 1,
+        "tp": 2,
+        "fn": 0,
+        "fp": 0,
+        "round_trip": true
+      },
+      "evidence": "docs/prereg/results/2026-12-15-kvalue-v3/oracle.json"
+    },
+    {
+      "bug_id": "email_role_typo",
+      "derived_probes": [
+        "marking@example.com"
+      ],
+      "repository": "JoshData/python-email-validator",
+      "source_url": "https://github.com/JoshData/python-email-validator/commit/b0f6661140bb9ca907f854be0f623e6d6be3c80e",
+      "buggy_commit": "86c761c361bea317915e5835eaadf0edbda8c67a",
+      "fixed_commit": "b0f6661140bb9ca907f854be0f623e6d6be3c80e",
+      "license": "CC0-1.0",
+      "license_url": "https://github.com/JoshData/python-email-validator/blob/b0f6661140bb9ca907f854be0f623e6d6be3c80e/LICENSE",
+      "bug_type": "reserved_mailbox_spelling",
+      "sensitive_data_type": "EMAIL",
+      "test_origin": "team",
+      "upstream_test": null,
+      "license_path": "LICENSE",
+      "overlap_families": [
+        "v1/email_domain_case"
+      ],
+      "decision": "selected",
+      "reproduction_status": "buggy_fail_fixed_pass",
+      "masking_status": "full_input_detected",
+      "selection_reason": "사서함 목록 오타로 두 이름의 정규화 여부가 뒤바뀐다.",
+      "exclusion_reason": "",
+      "adaptation": "수정 커밋에 테스트가 없다. ASCII 주소 분리와 SimpleNamespace는 팀 코드이며 사서함 목록, 소문자 변환 분기와 주소 결합은 원문이다.",
+      "cases": [
+        {
+          "input": "Marketing@example.com",
+          "check": "assert subject.normalize(value) == 'marketing@example.com'",
+          "origin": "team",
+          "regression": true,
+          "labels": [
+            "Marketing@example.com",
+            "marketing@example.com"
+          ]
+        },
+        {
+          "input": "Marking@example.com",
+          "check": "assert subject.normalize(value) == 'Marking@example.com'",
+          "origin": "team",
+          "regression": true,
+          "labels": [
+            "Marking@example.com"
+          ]
+        },
+        {
+          "input": "Sales@example.com",
+          "check": "assert subject.normalize(value) == 'sales@example.com'",
+          "origin": "team",
+          "regression": false,
+          "labels": [
+            "Sales@example.com",
+            "sales@example.com"
+          ]
+        },
+        {
+          "input": "Pilot@example.com",
+          "check": "assert subject.normalize(value) == 'Pilot@example.com'",
+          "origin": "team",
+          "regression": false,
+          "labels": [
+            "Pilot@example.com"
+          ]
+        }
+      ],
+      "test_evidence": [],
+      "upstream_sha256": {
+        "buggy": {
+          "email_validator/rfc_constants.py": "ec8123ae2a20a17783ffda3a6d198cf7d62f4d4be3aa158ab92e84d8c445f8f6",
+          "email_validator/validate_email.py": "0c37538fb5f0aa1ab4a4208cc3e7d1cb6d774ae3349261b3bbe6f6235c9344d5",
+          "LICENSE": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+        },
+        "fixed": {
+          "email_validator/rfc_constants.py": "9697d61d444d7bc661c49dd5a237e5953699f3fcbf5433e0321ac6de4868480e",
+          "email_validator/validate_email.py": "0c37538fb5f0aa1ab4a4208cc3e7d1cb6d774ae3349261b3bbe6f6235c9344d5",
+          "LICENSE": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+        }
+      },
+      "masking_counts": {
+        "triggers": 2,
+        "tp": 8,
+        "fn": 0,
+        "fp": 0,
+        "round_trip": true
+      },
+      "evidence": "docs/prereg/results/2026-12-15-kvalue-v3/oracle.json"
+    },
+    {
+      "bug_id": "email_domain_length",
+      "repository": "JoshData/python-email-validator",
+      "source_url": "https://github.com/JoshData/python-email-validator/commit/8d2610ad0dc519befea020b07cc52c726bb1641e",
+      "buggy_commit": "3b1b45c1fba162b509ad008584281f2c29c95434",
+      "fixed_commit": "8d2610ad0dc519befea020b07cc52c726bb1641e",
+      "license": "Unlicense",
+      "license_url": "https://github.com/JoshData/python-email-validator/blob/8d2610ad0dc519befea020b07cc52c726bb1641e/LICENSE",
+      "bug_type": "domain_octet_limit",
+      "sensitive_data_type": "EMAIL",
+      "test_origin": "upstream-adapted+team",
+      "upstream_test": "tests/test_syntax.py",
+      "license_path": "LICENSE",
+      "overlap_families": [],
+      "decision": "selected",
+      "reproduction_status": "buggy_fail_fixed_pass",
+      "masking_status": "full_input_detected",
+      "selection_reason": "도메인 길이와 전체 길이 오류를 구분하는 회귀 테스트가 있다.",
+      "exclusion_reason": "",
+      "adaptation": "상위 254자·253자 도메인 벡터와 오류 문자열을 사용했다. ASCII 경로에서 도메인·레이블·전체 길이를 순서대로 검사한다. 주소 분리, 결과 객체와 예외 타입은 팀 코드다.",
+      "cases": [
+        {
+          "input": "me@1111111111222222222233333333334444444444555555555.6666666666777777777788888888889999999999000000000.1111111111222222222233333333334444444444555555555.6666666666777777777788888888889999999999000000000.11111111112222222222333333333344444444445555555555.com",
+          "check": "with pytest.raises(subject.EmailSyntaxError) as error:\n    subject.check(value)\nassert str(error.value) == 'The email address is too long after the @-sign (1 character too many).'",
+          "origin": "upstream-adapted",
+          "regression": true,
+          "labels": [
+            "me@1111111111222222222233333333334444444444555555555.6666666666777777777788888888889999999999000000000.1111111111222222222233333333334444444444555555555.6666666666777777777788888888889999999999000000000.11111111112222222222333333333344444444445555555555.com"
+          ]
+        },
+        {
+          "input": "meme@1111111111222222222233333333334444444444555555555.6666666666777777777788888888889999999999000000000.1111111111222222222233333333334444444444555555555.6666666666777777777788888888889999999999000000000.1111111111222222222233333333334444444444555555555.com",
+          "check": "with pytest.raises(subject.EmailSyntaxError) as error:\n    subject.check(value)\nassert str(error.value) == 'The email address is too long (4 characters too many).'",
+          "origin": "upstream-adapted",
+          "regression": false,
+          "labels": [
+            "meme@1111111111222222222233333333334444444444555555555.6666666666777777777788888888889999999999000000000.1111111111222222222233333333334444444444555555555.6666666666777777777788888888889999999999000000000.1111111111222222222233333333334444444444555555555.com"
+          ]
+        },
+        {
+          "input": "pilot@example.com",
+          "check": "assert subject.check(value) is None",
+          "origin": "team",
+          "regression": false,
+          "labels": [
+            "pilot@example.com"
+          ]
+        }
+      ],
+      "test_evidence": [
+        "meme@1111111111222222222233333333334444444444555555555.6666666666777777777788888888889999999999000000000.1111111111222222222233333333334444444444555555555.6666666666777777777788888888889999999999000000000.1111111111222222222233333333334444444444555555555.com",
+        "me@1111111111222222222233333333334444444444555555555.6666666666777777777788888888889999999999000000000.1111111111222222222233333333334444444444555555555.6666666666777777777788888888889999999999000000000.11111111112222222222333333333344444444445555555555.com"
+      ],
+      "upstream_sha256": {
+        "buggy": {
+          "email_validator/rfc_constants.py": "9697d61d444d7bc661c49dd5a237e5953699f3fcbf5433e0321ac6de4868480e",
+          "email_validator/syntax.py": "cd85981a448e0d8c05029a8883e25faa09b85c883409dfad1abaef09cf9b202e",
+          "LICENSE": "672179752e109134a3fb2bdd0780b29fdb7a03974f0f586a13aead5129562d4c"
+        },
+        "fixed": {
+          "email_validator/rfc_constants.py": "5e7d8ea7351b90858096f8ae44d41b1ab5934e77051470b97c6cf8b87804f970",
+          "email_validator/syntax.py": "cd85981a448e0d8c05029a8883e25faa09b85c883409dfad1abaef09cf9b202e",
+          "LICENSE": "672179752e109134a3fb2bdd0780b29fdb7a03974f0f586a13aead5129562d4c",
+          "tests/test_syntax.py": "715c4afac6c8a43f111be5a4c9c171195adf4926480e257640b2bc19a482b195"
+        }
+      },
+      "masking_counts": {
+        "triggers": 1,
+        "tp": 3,
+        "fn": 0,
+        "fp": 1,
+        "round_trip": true
+      },
+      "evidence": "docs/prereg/results/2026-12-15-kvalue-v3/oracle.json"
+    },
+    {
+      "bug_id": "pydantic_name_email_quote",
+      "repository": "pydantic/pydantic",
+      "source_url": "https://github.com/pydantic/pydantic/commit/deeb110e711ba38f91326430b2bbdf4e72d08976",
+      "buggy_commit": "16edb69910cf888b12ff8843317dd63bafaeac34",
+      "fixed_commit": "deeb110e711ba38f91326430b2bbdf4e72d08976",
+      "license": "MIT",
+      "license_url": "https://github.com/pydantic/pydantic/blob/deeb110e711ba38f91326430b2bbdf4e72d08976/LICENSE",
+      "bug_type": "display_name_quoting",
+      "sensitive_data_type": "EMAIL",
+      "test_origin": "upstream-adapted",
+      "upstream_test": "tests/test_networks.py",
+      "license_path": "LICENSE",
+      "overlap_families": [],
+      "decision": "selected",
+      "reproduction_status": "buggy_fail_fixed_pass",
+      "masking_status": "full_input_detected",
+      "selection_reason": "표시 이름도 이메일인 경우의 직렬화 실패를 분리할 수 있다.",
+      "exclusion_reason": "",
+      "adaptation": "이름과 주소를 example.com으로 치환하고 모델 파싱을 생략했다. 원본 생성자와 __str__을 직접 호출한다.",
+      "cases": [
+        {
+          "input": "name@example.com",
+          "check": "assert str(subject.NameEmail(value, value)) == '\"name@example.com\" <name@example.com>'",
+          "origin": "upstream-adapted",
+          "regression": true,
+          "labels": [
+            "name@example.com"
+          ]
+        },
+        {
+          "input": "foobaR@example.com",
+          "check": "assert str(subject.NameEmail(\"foo bar\", value)) == 'foo bar <foobaR@example.com>'",
+          "origin": "upstream-adapted",
+          "regression": false,
+          "labels": [
+            "foobaR@example.com"
+          ]
+        }
+      ],
+      "test_evidence": [
+        "test_name_email_serialization",
+        "assert str(m.email)"
+      ],
+      "upstream_sha256": {
+        "buggy": {
+          "pydantic/networks.py": "66def2c76cd5cb70bea4f4e668674c1b28b3c23d51776f93a9e1315d5ca09a6f",
+          "LICENSE": "a9e186f3ca16b5eef84318e7a701721351a00cb7b8ae3a4394b67b49e3529ef3"
+        },
+        "fixed": {
+          "pydantic/networks.py": "ac50b1b8b3ce5a188b5829657a542871941ac42b0aee86235dbeda7de844b31a",
+          "LICENSE": "a9e186f3ca16b5eef84318e7a701721351a00cb7b8ae3a4394b67b49e3529ef3",
+          "tests/test_networks.py": "2ef72597abb07fbf7180728f656ae4e41f4513ba09668f6010b2863d3c99811f"
+        }
+      },
+      "masking_counts": {
+        "triggers": 1,
+        "tp": 5,
+        "fn": 0,
+        "fp": 0,
+        "round_trip": true
+      },
+      "evidence": "docs/prereg/results/2026-12-15-kvalue-v3/oracle.json"
+    },
+    {
+      "repository": "python-validators/validators",
+      "buggy_commit": "964d17e5467339766b23b4c88825309d010dc5f4",
+      "fixed_commit": "a55c62ddd300f386d18993c3a9a356ed46199c4d",
+      "license": "MIT",
+      "bug_type": "mastercard_bin_overmatch",
+      "sensitive_data_type": "CARD",
+      "test_origin": "upstream-adapted",
+      "license_path": "LICENSE.txt",
+      "source_url": "https://github.com/python-validators/validators/commit/a55c62ddd300f386d18993c3a9a356ed46199c4d",
+      "bug_id": "mastercard_bin_overmatch",
+      "license_url": "https://github.com/python-validators/validators/blob/a55c62ddd300f386d18993c3a9a356ed46199c4d/LICENSE.txt",
+      "upstream_test": "tests/test_card.py",
+      "overlap_families": [
+        "v1/card_mastercard_2series"
+      ],
+      "decision": "selected",
+      "reproduction_status": "buggy_fail_fixed_pass",
+      "masking_status": "full_input_detected",
+      "selection_reason": "MIR을 Mastercard로 오분류한다. v1의 2계열 누락과 반대 방향이다.",
+      "exclusion_reason": "",
+      "adaptation": "원본 카드 목록에서 MIR·Mastercard·Visa를 사용했다. card_number와 mastercard에서 문서와 데코레이터를 제외하고 내부 반환값의 참·거짓을 검사한다.",
+      "cases": [
+        {
+          "input": "2200123456789019",
+          "check": "assert not subject.mastercard(value)",
+          "origin": "upstream-adapted",
+          "regression": true,
+          "labels": [
+            "2200123456789019"
+          ]
+        },
+        {
+          "input": "2204987654321098",
+          "check": "assert not subject.mastercard(value)",
+          "origin": "upstream-adapted",
+          "regression": true,
+          "labels": [
+            "2204987654321098"
+          ]
+        },
+        {
+          "input": "2223003122003222",
+          "check": "assert subject.mastercard(value)",
+          "origin": "upstream-adapted",
+          "regression": false,
+          "labels": [
+            "2223003122003222"
+          ]
+        },
+        {
+          "input": "5555555555554444",
+          "check": "assert subject.mastercard(value)",
+          "origin": "upstream-adapted",
+          "regression": false,
+          "labels": [
+            "5555555555554444"
+          ]
+        },
+        {
+          "input": "4242424242424242",
+          "check": "assert not subject.mastercard(value)",
+          "origin": "upstream-adapted",
+          "regression": false,
+          "labels": [
+            "4242424242424242"
+          ]
+        }
+      ],
+      "test_evidence": [
+        "mir_cards",
+        "2200123456789019",
+        "2204987654321098",
+        "test_returns_failed_on_valid_mastercard"
+      ],
+      "upstream_sha256": {
+        "buggy": {
+          "src/validators/card.py": "91f30b2d8e2eb58f9aef4140a2fa54ec31d02a3837f1ab939e63cd2b4bff550a",
+          "LICENSE.txt": "43f5c5d4ed194818baae8b6e2d2d09e9630752392efaa4b3f8da673d9a1a844a"
+        },
+        "fixed": {
+          "src/validators/card.py": "64d3a03b5fe819a88db6b4dba63353f63c5090c0ef4756ded8e69d82182ea580",
+          "LICENSE.txt": "43f5c5d4ed194818baae8b6e2d2d09e9630752392efaa4b3f8da673d9a1a844a",
+          "tests/test_card.py": "407e43688caec682a971d0ef09e02a2bcabf25ce6f01287774e4de89a3873d25"
+        }
+      },
+      "additional_notices": [
+        {
+          "name": "LICENSE.luhn",
+          "license": "MIT",
+          "repository": "mmcloughlin/luhn",
+          "commit": "c26e5c61fbc23006f265a71b9f87dac229e6ed99",
+          "path": "LICENSE",
+          "sha256": "e839aa96610def32e2551898e101976c0f2d9f7a42e82b2870ffaa82860cc884"
+        }
+      ],
+      "masking_counts": {
+        "triggers": 2,
+        "tp": 5,
+        "fn": 0,
+        "fp": 0,
+        "round_trip": true
+      },
+      "evidence": "docs/prereg/results/2026-12-15-kvalue-v3/oracle.json"
+    },
+    {
+      "repository": "python-validators/validators",
+      "buggy_commit": "bcd5147f007db2184f72ccc928199e0f55f65019",
+      "fixed_commit": "40cac07f3610e418505f72089a77b2b3fc388d1f",
+      "license": "MIT",
+      "bug_type": "email_local_64_octets",
+      "sensitive_data_type": "EMAIL",
+      "test_origin": "upstream-adapted+team",
+      "license_path": "LICENSE",
+      "source_url": "https://github.com/python-validators/validators/commit/40cac07f3610e418505f72089a77b2b3fc388d1f",
+      "bug_id": "email_local_64_octets",
+      "license_url": "https://github.com/python-validators/validators/blob/40cac07f3610e418505f72089a77b2b3fc388d1f/LICENSE",
+      "upstream_test": "tests/test_email.py",
+      "overlap_families": [],
+      "decision": "selected",
+      "reproduction_status": "buggy_fail_fixed_pass",
+      "masking_status": "full_input_detected",
+      "selection_reason": "65바이트 이메일 로컬부의 잘못된 허용을 양쪽 경계에서 검사한다.",
+      "exclusion_reason": "",
+      "adaptation": "원본의 65바이트 로컬부와 팀 대조군을 사용했다. 문서와 데코레이터를 제외하고 함수 반환값을 직접 검사한다. 당시 저장소명은 kvesteri/validators였다.",
+      "cases": [
+        {
+          "input": "john56789.john56789.john56789.john56789.john56789.john56789.john5@example.com",
+          "check": "assert not subject.email(value)",
+          "origin": "upstream-adapted",
+          "regression": true,
+          "labels": [
+            "john56789.john56789.john56789.john56789.john56789.john56789.john5@example.com"
+          ]
+        },
+        {
+          "input": "john56789.john56789.john56789.john56789.john56789.john56789.john@example.com",
+          "check": "assert subject.email(value)",
+          "origin": "team",
+          "regression": false,
+          "labels": [
+            "john56789.john56789.john56789.john56789.john56789.john56789.john@example.com"
+          ]
+        },
+        {
+          "input": "pilot@example.com",
+          "check": "assert subject.email(value)",
+          "origin": "team",
+          "regression": false,
+          "labels": [
+            "pilot@example.com"
+          ]
+        }
+      ],
+      "test_evidence": [
+        "john56789.john56789.john56789.john56789.john56789.john56789.john5@example.com"
+      ],
+      "upstream_sha256": {
+        "buggy": {
+          "validators/email.py": "027d5c10f718b59e551a9217fa53a751b942bea5f0de2da924355096179c323c",
+          "LICENSE": "a7fd9d761c7ca1c6508b9baf030f6e21f5752d1caea3e49a270634aa9ef01e6f"
+        },
+        "fixed": {
+          "validators/email.py": "2e635477e6a69bc11a1bd60d995396d94ababb46870effa479f3451699af3258",
+          "LICENSE": "a7fd9d761c7ca1c6508b9baf030f6e21f5752d1caea3e49a270634aa9ef01e6f",
+          "tests/test_email.py": "3e22b4fc79d4ebceb9d036b1e5bd2a6271e98c6e7dc94d7386ee5d176f0443c2"
+        }
+      },
+      "additional_notices": [
+        {
+          "name": "LICENSE.django",
+          "license": "BSD-3-Clause",
+          "repository": "django/django",
+          "commit": "24003295088ec24d823f66bd5c8b917478b24c5d",
+          "path": "LICENSE",
+          "sha256": "b846415d1b514e9c1dff14a22deb906d794bc546ca6129f950a18cd091e2a669"
+        }
+      ],
+      "masking_counts": {
+        "triggers": 1,
+        "tp": 3,
+        "fn": 0,
+        "fp": 0,
+        "round_trip": true
+      },
+      "evidence": "docs/prereg/results/2026-12-15-kvalue-v3/oracle.json"
+    },
+    {
+      "repository": "django/django",
+      "buggy_commit": "b98dfc21770bb0ddc57ca34ddecf1576c2d9f176",
+      "fixed_commit": "24003295088ec24d823f66bd5c8b917478b24c5d",
+      "license": "BSD-3-Clause",
+      "bug_type": "domain_label_63",
+      "sensitive_data_type": "EMAIL",
+      "test_origin": "upstream-adapted+team",
+      "license_path": "LICENSE",
+      "source_url": "https://github.com/django/django/commit/24003295088ec24d823f66bd5c8b917478b24c5d",
+      "bug_id": "domain_label_63",
+      "license_url": "https://github.com/django/django/blob/24003295088ec24d823f66bd5c8b917478b24c5d/LICENSE",
+      "upstream_test": "tests/validators/tests.py",
+      "overlap_families": [],
+      "decision": "selected",
+      "reproduction_status": "buggy_fail_fixed_pass",
+      "masking_status": "full_input_detected",
+      "selection_reason": "도메인 중 한 레이블의 길이 제한을 검사한다. 도메인 전체 길이 제한과 원인이 다르다.",
+      "exclusion_reason": "",
+      "adaptation": "원본 테스트에서 동적으로 만든 63·64자 레이블을 리터럴로 펼치고 .us를 .test로 치환했다. EmailValidator에서 동등성 메서드를 제외했다. 번역·문자열 변환·예외·IP 확인은 표준 라이브러리 어댑터다.",
+      "cases": [
+        {
+          "input": "a@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.test",
+          "check": "with pytest.raises(subject.ValidationError):\n    subject.EmailValidator()(value)",
+          "origin": "upstream-adapted",
+          "regression": true,
+          "labels": [
+            "a@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.test"
+          ]
+        },
+        {
+          "input": "a@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.test",
+          "check": "assert subject.EmailValidator()(value) is None",
+          "origin": "upstream-adapted",
+          "regression": false,
+          "labels": [
+            "a@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.test"
+          ]
+        },
+        {
+          "input": "a@example.com",
+          "check": "assert subject.EmailValidator()(value) is None",
+          "origin": "team",
+          "regression": false,
+          "labels": [
+            "a@example.com"
+          ]
+        }
+      ],
+      "test_evidence": [
+        "'a@%s.us' % ('a' * 64)",
+        "'a@%s.us' % ('a' * 63)"
+      ],
+      "upstream_sha256": {
+        "buggy": {
+          "django/core/validators.py": "1e583a0d39f6a4319473bd58b4602664720c9eda5181fceca08b70d65a43d867",
+          "LICENSE": "b846415d1b514e9c1dff14a22deb906d794bc546ca6129f950a18cd091e2a669"
+        },
+        "fixed": {
+          "django/core/validators.py": "0b8a553d27c13d03dd1571a8d69a39b8bb27e1793e20534acc04c1b8af45000a",
+          "LICENSE": "b846415d1b514e9c1dff14a22deb906d794bc546ca6129f950a18cd091e2a669",
+          "tests/validators/tests.py": "c9525fad0cb071afa4b3f95e2468f62096f58c418e19d5dd3669432801c56a4f"
+        }
+      },
+      "masking_counts": {
+        "triggers": 1,
+        "tp": 3,
+        "fn": 0,
+        "fp": 0,
+        "round_trip": true
+      },
+      "evidence": "docs/prereg/results/2026-12-15-kvalue-v3/oracle.json"
+    },
+    {
+      "bug_id": "pydantic_mastercard_length",
+      "repository": "pydantic/pydantic",
+      "source_url": "https://github.com/pydantic/pydantic/commit/3f04bb3200fe2093920451749c7e8a43793e671b",
+      "buggy_commit": "96c9c400bc5edafa049106590ffa69e31f51ce79",
+      "fixed_commit": "3f04bb3200fe2093920451749c7e8a43793e671b",
+      "license": "MIT",
+      "license_url": "https://github.com/pydantic/pydantic/blob/3f04bb3200fe2093920451749c7e8a43793e671b/LICENSE",
+      "bug_type": "brand_length_predicate",
+      "sensitive_data_type": "CARD",
+      "test_origin": "upstream",
+      "upstream_test": "tests/test_types_payment_card_number.py",
+      "license_path": "LICENSE",
+      "overlap_families": [
+        "v1/card_mastercard_2series"
+      ],
+      "decision": "deferred",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "or를 쓴 동일성 비교로 Mastercard 길이 검사만 누락됐다. 원본 테스트는 공개 Amex 예시와 Mastercard 브랜드를 함께 전달하는 단위 테스트다. v1의 카드 브랜드 분류와 관련이 있다. 브랜드를 별도 모의 객체로 주입해야 한다."
+    },
+    {
+      "bug_id": "pydantic_email_local_case",
+      "repository": "pydantic/pydantic",
+      "source_url": "https://github.com/pydantic/pydantic/commit/7704ff857e911d6e2a333ff81334924769e1604e",
+      "buggy_commit": "830278b17b49acf279ccb071448a997070feb68c",
+      "fixed_commit": "7704ff857e911d6e2a333ff81334924769e1604e",
+      "license": "MIT",
+      "license_url": "https://github.com/pydantic/pydantic/blob/7704ff857e911d6e2a333ff81334924769e1604e/LICENSE",
+      "bug_type": "local_part_case_preservation",
+      "sensitive_data_type": "EMAIL",
+      "test_origin": "upstream",
+      "upstream_test": "tests/test_networks.py",
+      "license_path": "LICENSE",
+      "overlap_families": [
+        "v1/email_domain_case"
+      ],
+      "decision": "deferred",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "로컬부까지 소문자로 바꾸던 오류를 수정했다. 상위 테스트는 대문자 로컬부를 유지한다. v1 도메인 대소문자 오류와 같은 계열이다. 원본의 별도 이메일 검증 의존성을 대체해야 한다."
+    },
+    {
+      "bug_id": "email_original_escaping",
+      "repository": "JoshData/python-email-validator",
+      "source_url": "https://github.com/JoshData/python-email-validator/commit/b73d010bb3db70547199f39fd85d2286a7f6f476",
+      "buggy_commit": "4cb55802cbaed782f5d9cffb4b7b717b3af7bd0a",
+      "fixed_commit": "b73d010bb3db70547199f39fd85d2286a7f6f476",
+      "license": "Unlicense",
+      "license_url": "https://github.com/JoshData/python-email-validator/blob/b73d010bb3db70547199f39fd85d2286a7f6f476/LICENSE",
+      "bug_type": "escaped_local_part_loss",
+      "sensitive_data_type": "EMAIL",
+      "test_origin": "upstream",
+      "upstream_test": "tests/test_syntax.py",
+      "license_path": "LICENSE",
+      "overlap_families": [],
+      "decision": "excluded",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "큰따옴표와 역슬래시가 있는 로컬부 원문을 보존하지 못했다. 현 이메일 패턴으로 원본 입력 전체를 탐지하지 못하며 수정도 모듈 세 개에 걸친다."
+    },
+    {
+      "bug_id": "email_fallback_mx_value",
+      "repository": "JoshData/python-email-validator",
+      "source_url": "https://github.com/JoshData/python-email-validator/commit/da48fd13bcccc0df52d90f4709d3cf9ec257e181",
+      "buggy_commit": "d6d3d15da96483e830c851a65059ae651c08b96d",
+      "fixed_commit": "da48fd13bcccc0df52d90f4709d3cf9ec257e181",
+      "license": "Unlicense",
+      "license_url": "https://github.com/JoshData/python-email-validator/blob/da48fd13bcccc0df52d90f4709d3cf9ec257e181/LICENSE",
+      "bug_type": "implicit_mx_domain",
+      "sensitive_data_type": "EMAIL",
+      "test_origin": "upstream",
+      "upstream_test": "tests/test_deliverability.py",
+      "license_path": "LICENSE",
+      "overlap_families": [],
+      "decision": "excluded",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "MX가 없을 때 주소 레코드의 IP를 도메인 대신 반환했다. 원본 회귀 테스트의 입력은 도메인뿐이며 결함의 원인은 DNS 응답 처리다."
+    },
+    {
+      "bug_id": "email_fallback_scope",
+      "repository": "JoshData/python-email-validator",
+      "source_url": "https://github.com/JoshData/python-email-validator/commit/3b1b45c1fba162b509ad008584281f2c29c95434",
+      "buggy_commit": "8ec4239eb1c64c6e4840913dc7c81ecf5a25097e",
+      "fixed_commit": "3b1b45c1fba162b509ad008584281f2c29c95434",
+      "license": "Unlicense",
+      "license_url": "https://github.com/JoshData/python-email-validator/blob/3b1b45c1fba162b509ad008584281f2c29c95434/LICENSE",
+      "bug_type": "implicit_mx_non_global_address",
+      "sensitive_data_type": "EMAIL",
+      "test_origin": "upstream",
+      "upstream_test": "tests/test_deliverability.py",
+      "license_path": "LICENSE",
+      "overlap_families": [],
+      "decision": "excluded",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "전역에서 도달할 수 없는 주소만 있어도 메일 수신 가능으로 처리했다. 원본 회귀 테스트의 입력은 도메인뿐이며 모의 DNS 응답에 의존한다."
+    },
+    {
+      "repository": "python-validators/validators",
+      "buggy_commit": "8cf1e8fb5ed3af3d428b0230c50d63d55dd0939a",
+      "fixed_commit": "9a045bb5f76fb27b23dbc7a809fe79b22334d057",
+      "license": "MIT",
+      "bug_type": "ipv6_accepts_bare_ipv4",
+      "sensitive_data_type": "IP",
+      "test_origin": "upstream",
+      "source_path": "validators/ip_address.py",
+      "license_path": "LICENSE",
+      "source_url": "https://github.com/python-validators/validators/commit/9a045bb5f76fb27b23dbc7a809fe79b22334d057",
+      "bug_id": "ipv6_accepts_bare_ipv4",
+      "license_url": "https://github.com/python-validators/validators/blob/9a045bb5f76fb27b23dbc7a809fe79b22334d057/LICENSE",
+      "upstream_test": "tests/test_ipv4.py",
+      "overlap_families": [],
+      "decision": "deferred",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "독립 IPv4 주소를 IPv6로 인정했다. 주소를 문서용 대역으로 바꾸어 원본의 부정 검사를 재현할 수 있다. 기본 C6에서 IP는 모양 없이 길이만 제공하므로 IP 별도 층으로 보류했다."
+    },
+    {
+      "repository": "python-validators/validators",
+      "buggy_commit": "d46cd586bdd6b9946d5d421f009794a25650f72e",
+      "fixed_commit": "7c0e605392040d7413621584f1d544b24a6a83df",
+      "license": "MIT",
+      "bug_type": "ipv4_private_false",
+      "sensitive_data_type": "IP",
+      "test_origin": "upstream",
+      "source_path": "src/validators/ip_address.py",
+      "license_path": "LICENSE.txt",
+      "source_url": "https://github.com/python-validators/validators/commit/7c0e605392040d7413621584f1d544b24a6a83df",
+      "bug_id": "ipv4_private_false",
+      "license_url": "https://github.com/python-validators/validators/blob/7c0e605392040d7413621584f1d544b24a6a83df/LICENSE.txt",
+      "upstream_test": "tests/test_ip_address.py",
+      "overlap_families": [],
+      "decision": "deferred",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "private=False일 때 비사설 주소까지 거부했다. _check_private_ip에서 원본과 같은 분기 검사를 문서용 대역으로 재현할 수 있다. IP 분류와 옵션 상호작용은 IP 별도 층으로 보류했다."
+    },
+    {
+      "repository": "python-validators/validators",
+      "buggy_commit": "4afa24372586aed4930e865d5904eed31013fe81",
+      "fixed_commit": "c056d6447d3ba5992163e840f8ce706ca2d31bc8",
+      "license": "MIT",
+      "bug_type": "ipv4_four_digit_octet",
+      "sensitive_data_type": "IP",
+      "test_origin": "upstream",
+      "source_path": "validators/ip_address.py",
+      "license_path": "LICENSE",
+      "source_url": "https://github.com/python-validators/validators/commit/c056d6447d3ba5992163e840f8ce706ca2d31bc8",
+      "bug_id": "ipv4_four_digit_octet",
+      "license_url": "https://github.com/python-validators/validators/blob/c056d6447d3ba5992163e840f8ce706ca2d31bc8/LICENSE",
+      "upstream_test": "tests/test_ipv4.py",
+      "overlap_families": [],
+      "decision": "excluded",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "네 자리 옥텟을 허용했다. 원본 회귀 입력의 네 자리 옥텟은 현재 IP 탐지기의 한 옥텟 최대 세 자리 규칙을 벗어난다."
+    },
+    {
+      "repository": "django/django",
+      "buggy_commit": "7fd55c3481a004afb049e15ae3b8c93ce8bf0603",
+      "fixed_commit": "1f8bb95cc2286a882e0f7a4692f77b285d811d11",
+      "license": "BSD-3-Clause",
+      "bug_type": "email_length_budget",
+      "sensitive_data_type": "EMAIL",
+      "test_origin": "upstream",
+      "source_path": "django/core/validators.py",
+      "license_path": "LICENSE",
+      "source_url": "https://github.com/django/django/commit/1f8bb95cc2286a882e0f7a4692f77b285d811d11",
+      "bug_id": "email_length_budget",
+      "license_url": "https://github.com/django/django/blob/1f8bb95cc2286a882e0f7a4692f77b285d811d11/LICENSE",
+      "upstream_test": "tests/validators/tests.py",
+      "overlap_families": [],
+      "decision": "excluded",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "도메인 길이 상한에서 로컬 파트와 구분자 길이를 빼지 않았다. 같은 정규식의 후속 63자 레이블 수정으로 이전 기대값인 249자 허용이 폐기되어 별도 표본으로 집계하지 않는다."
+    },
+    {
+      "repository": "django/django",
+      "buggy_commit": "efb05978b36ef6eeb02f47b7c58b138d089d581a",
+      "fixed_commit": "4cfbde71a33973cb8c8da406b2523dfc742358e7",
+      "license": "BSD-3-Clause",
+      "bug_type": "email_trailing_dot",
+      "sensitive_data_type": "EMAIL",
+      "test_origin": "upstream",
+      "source_path": "django/core/validators.py",
+      "license_path": "LICENSE",
+      "source_url": "https://github.com/django/django/commit/4cfbde71a33973cb8c8da406b2523dfc742358e7",
+      "bug_id": "email_trailing_dot",
+      "license_url": "https://github.com/django/django/blob/4cfbde71a33973cb8c8da406b2523dfc742358e7/LICENSE",
+      "upstream_test": "tests/validators/tests.py",
+      "overlap_families": [],
+      "decision": "excluded",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "주소 끝의 점을 허용했다. 기존 탐지기는 마지막 점을 포함하지 않아 오류의 단서가 남는다."
+    },
+    {
+      "repository": "django/django",
+      "buggy_commit": "f21a9da4857f4877a5178ba1c80fb0f7ad328a3f",
+      "fixed_commit": "aa5d307da65cb0933172c9640efeb44d94323be5",
+      "license": "BSD-3-Clause",
+      "bug_type": "email_quoted_escape",
+      "sensitive_data_type": "EMAIL",
+      "test_origin": "upstream",
+      "source_path": "django/core/validators.py",
+      "license_path": "LICENSE",
+      "source_url": "https://github.com/django/django/commit/aa5d307da65cb0933172c9640efeb44d94323be5",
+      "bug_id": "email_quoted_escape",
+      "license_url": "https://github.com/django/django/blob/aa5d307da65cb0933172c9640efeb44d94323be5/LICENSE",
+      "upstream_test": "tests/modeltests/validators/tests.py",
+      "overlap_families": [],
+      "decision": "excluded",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "인용된 로컬 파트의 이스케이프 문자 범위를 잘못 처리했다. 인용부호와 제어 문자가 들어가 EMAIL 전체가 탐지되지 않는다."
+    },
+    {
+      "bug_id": "verve_prefix_priority",
+      "repository": "pydantic/pydantic-extra-types",
+      "source_url": "https://github.com/pydantic/pydantic-extra-types/commit/271ce8ccc38b0be71e19470973bc28366ff58c16",
+      "buggy_commit": "e4170604010d7db3ed14b454461e915ac1c08a9c",
+      "fixed_commit": "271ce8ccc38b0be71e19470973bc28366ff58c16",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "license_url": "https://github.com/pydantic/pydantic-extra-types/blob/271ce8ccc38b0be71e19470973bc28366ff58c16/LICENSE",
+      "bug_type": "card_overlapping_prefix_precedence",
+      "sensitive_data_type": "CARD",
+      "test_origin": "upstream",
+      "source_path": "pydantic_extra_types/payment.py",
+      "upstream_test": "tests/test_verve_overlap.py",
+      "overlap_families": [
+        "v1/card_mastercard_2series"
+      ],
+      "decision": "deferred",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "넓은 Discover 접두사 65를 먼저 검사해 Verve의 650002~650027 범위를 오분류했다. 원본 회귀 테스트가 생성하는 16자리 공개 예시의 Luhn 검증이 가능하다. v1의 Mastercard 범위 누락과 원인이 다르다. 파일럿 고정 뒤 확인해 다음 독립 표본에 남겼다."
+    },
+    {
+      "bug_id": "jcb_intermediate_lengths",
+      "repository": "pydantic/pydantic-extra-types",
+      "source_url": "https://github.com/pydantic/pydantic-extra-types/commit/bcab54031e1b174aca24b8b3a5a6b6301455f32d",
+      "buggy_commit": "d188fef8166872c664d03fca7a891839717e6036",
+      "fixed_commit": "bcab54031e1b174aca24b8b3a5a6b6301455f32d",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "license_url": "https://github.com/pydantic/pydantic-extra-types/blob/bcab54031e1b174aca24b8b3a5a6b6301455f32d/LICENSE",
+      "bug_type": "card_length_interval_endpoints",
+      "sensitive_data_type": "CARD",
+      "test_origin": "upstream",
+      "source_path": "pydantic_extra_types/payment.py",
+      "upstream_test": "tests/test_payment_jcb_lengths.py",
+      "overlap_families": [],
+      "decision": "excluded",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "JCB 허용 길이 중 양 끝 16·19자리만 인정했다. 실패하는 17·18자리 연속 숫자는 현행 CARD 정규식의 16자리 상한을 넘는다."
+    },
+    {
+      "bug_id": "card_superscript_digit",
+      "repository": "pydantic/pydantic-extra-types",
+      "source_url": "https://github.com/pydantic/pydantic-extra-types/commit/5ebc5bba58605c656a821eed773973725e35cf83",
+      "buggy_commit": "084ce9483fcef441a7e291e088480806624df31f",
+      "fixed_commit": "5ebc5bba58605c656a821eed773973725e35cf83",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "license_url": "https://github.com/pydantic/pydantic-extra-types/blob/5ebc5bba58605c656a821eed773973725e35cf83/LICENSE",
+      "bug_type": "card_non_decimal_isdigit",
+      "sensitive_data_type": "CARD",
+      "test_origin": "upstream",
+      "source_path": "pydantic_extra_types/payment.py",
+      "upstream_test": "tests/test_types_payment.py",
+      "overlap_families": [],
+      "decision": "excluded",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "isdigit()이 위 첨자 숫자도 허용했다. 원본 회귀 입력 ²는 십진수가 아니며 카드 탐지기가 인식하지 못한다."
+    },
+    {
+      "bug_id": "phone_foreign_national",
+      "repository": "pydantic/pydantic-extra-types",
+      "source_url": "https://github.com/pydantic/pydantic-extra-types/commit/d3ded4c1ac3b2fce182f0f6af8f0009fd88d3927",
+      "buggy_commit": "a90317d67aab274f17f9a59504747f458f83c6e3",
+      "fixed_commit": "d3ded4c1ac3b2fce182f0f6af8f0009fd88d3927",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "license_url": "https://github.com/pydantic/pydantic-extra-types/blob/d3ded4c1ac3b2fce182f0f6af8f0009fd88d3927/LICENSE",
+      "bug_type": "phone_national_drops_country_code",
+      "sensitive_data_type": "PHONE",
+      "test_origin": "upstream",
+      "source_path": "pydantic_extra_types/phone_numbers.py",
+      "upstream_test": "tests/test_phone_numbers.py",
+      "overlap_families": [
+        "v1/phone_intl_prefix"
+      ],
+      "decision": "excluded",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "다른 국가 번호도 국내 형식으로 출력해 국가코드가 사라졌다. 원본 실패 입력은 한국 번호가 아니고 phonenumbers와 Pydantic이 필요하다."
+    },
+    {
+      "bug_id": "django_phone_region",
+      "repository": "django-phonenumber-field/django-phonenumber-field",
+      "source_url": "https://github.com/django-phonenumber-field/django-phonenumber-field/commit/5841446413cf8d489560d84e0ba679374e1875da",
+      "buggy_commit": "4cf1c902323965fced3933ac9db110b46926fef6",
+      "fixed_commit": "5841446413cf8d489560d84e0ba679374e1875da",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "license_url": "https://github.com/django-phonenumber-field/django-phonenumber-field/blob/5841446413cf8d489560d84e0ba679374e1875da/LICENSE",
+      "bug_type": "phone_region_lost_on_persistence",
+      "sensitive_data_type": "PHONE",
+      "test_origin": "upstream",
+      "source_path": "phonenumber_field/modelfields.py",
+      "upstream_test": "tests/tests.py",
+      "overlap_families": [
+        "v1/phone_intl_prefix"
+      ],
+      "decision": "excluded",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "국내 형식 설정에서 모델 필드의 번호를 저장할 때 지역 정보가 손실됐다. 원본은 스위스 번호이며 Django ORM 저장·조회가 필요하다."
+    },
+    {
+      "bug_id": "django_phone_shared_code",
+      "repository": "django-phonenumber-field/django-phonenumber-field",
+      "source_url": "https://github.com/django-phonenumber-field/django-phonenumber-field/commit/882cee62991c930f835b080e1554e9a8dee85110",
+      "buggy_commit": "4435e86e174e1b9decc7158939dd26e50fa419b3",
+      "fixed_commit": "882cee62991c930f835b080e1554e9a8dee85110",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "license_url": "https://github.com/django-phonenumber-field/django-phonenumber-field/blob/882cee62991c930f835b080e1554e9a8dee85110/LICENSE",
+      "bug_type": "phone_widget_shared_calling_code",
+      "sensitive_data_type": "PHONE",
+      "test_origin": "upstream",
+      "source_path": "phonenumber_field/widgets.py",
+      "upstream_test": "tests/test_widgets.py",
+      "overlap_families": [
+        "v1/phone_intl_prefix"
+      ],
+      "decision": "excluded",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "국가코드가 같은 여러 지역을 폼 선택기가 구분하지 못했다. 지역 코드와 국내 번호가 분리된 외국 사례이고 위젯·검증기 양쪽이 수정됐다."
+    },
+    {
+      "bug_id": "date_nonleap_overflow",
+      "repository": "scrapinghub/dateparser",
+      "source_url": "https://github.com/scrapinghub/dateparser/commit/6b5f17d35a7bc4d5aa62ca4c90eea19d7e343490",
+      "buggy_commit": "cd9bb13e63f41eb5f44074cfdc73a41aa62293e1",
+      "fixed_commit": "6b5f17d35a7bc4d5aa62ca4c90eea19d7e343490",
+      "license": "BSD-3-Clause",
+      "license_path": "LICENSE",
+      "license_url": "https://github.com/scrapinghub/dateparser/blob/6b5f17d35a7bc4d5aa62ca4c90eea19d7e343490/LICENSE",
+      "bug_type": "date_nonleap_day_rollover",
+      "sensitive_data_type": "DATE",
+      "test_origin": "upstream",
+      "source_path": "dateparser/utils/strptime.py",
+      "upstream_test": "tests/test_utils_strptime.py",
+      "overlap_families": [],
+      "decision": "excluded",
+      "reproduction_status": "not_run",
+      "masking_status": "not_run",
+      "selection_reason": "",
+      "exclusion_reason": "평년의 366번째 날을 다음 해 첫날로 잘못 변환했다. 연도와 연중 일수만 있는 원본 회귀 입력은 현행 기본 탐지 대상이 아니다."
+    }
+  ]
+}

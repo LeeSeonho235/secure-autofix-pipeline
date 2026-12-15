@@ -1,0 +1,702 @@
+{
+  "kind": "oracle",
+  "runner": "process",
+  "bugs": {
+    "pydantic_luhn_carry": {
+      "masking": {
+        "triggers": 1,
+        "tp": 2,
+        "fn": 0,
+        "fp": 0,
+        "round_trip": true
+      },
+      "C0": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "raw_values": 2,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 0,
+        "variables": false,
+        "shape": false,
+        "in_chars": 3748,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C2": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 4,
+        "variables": false,
+        "shape": false,
+        "in_chars": 3744,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C2v": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 0,
+        "variables": true,
+        "shape": false,
+        "in_chars": 3777,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C6": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 4,
+        "variables": false,
+        "shape": true,
+        "in_chars": 3991,
+        "leftover": 0,
+        "unknown": 0
+      }
+    },
+    "email_role_typo": {
+      "masking": {
+        "triggers": 2,
+        "tp": 8,
+        "fn": 0,
+        "fp": 0,
+        "round_trip": true
+      },
+      "C0": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "failed",
+          "tests.test_cases::test_case_3": "passed",
+          "tests.test_cases::test_case_4": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed",
+          "tests.test_cases::test_case_4": "passed"
+        },
+        "raw_values": 6,
+        "derived_probe_hits": 1,
+        "bracket_tokens": 0,
+        "variables": false,
+        "shape": false,
+        "in_chars": 3873,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C2": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "failed",
+          "tests.test_cases::test_case_3": "passed",
+          "tests.test_cases::test_case_4": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed",
+          "tests.test_cases::test_case_4": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 20,
+        "variables": false,
+        "shape": false,
+        "in_chars": 3805,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C2v": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "failed",
+          "tests.test_cases::test_case_3": "passed",
+          "tests.test_cases::test_case_4": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed",
+          "tests.test_cases::test_case_4": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 0,
+        "variables": true,
+        "shape": false,
+        "in_chars": 3717,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C6": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "failed",
+          "tests.test_cases::test_case_3": "passed",
+          "tests.test_cases::test_case_4": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed",
+          "tests.test_cases::test_case_4": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 20,
+        "variables": false,
+        "shape": true,
+        "in_chars": 4316,
+        "leftover": 0,
+        "unknown": 0
+      }
+    },
+    "email_domain_length": {
+      "masking": {
+        "triggers": 1,
+        "tp": 3,
+        "fn": 0,
+        "fp": 1,
+        "round_trip": true
+      },
+      "C0": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "raw_values": 3,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 0,
+        "variables": false,
+        "shape": false,
+        "in_chars": 7380,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C2": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 5,
+        "variables": false,
+        "shape": false,
+        "in_chars": 6661,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C2v": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 1,
+        "variables": true,
+        "shape": false,
+        "in_chars": 6705,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C6": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 5,
+        "variables": false,
+        "shape": true,
+        "in_chars": 7473,
+        "leftover": 0,
+        "unknown": 0
+      }
+    },
+    "pydantic_name_email_quote": {
+      "masking": {
+        "triggers": 1,
+        "tp": 5,
+        "fn": 0,
+        "fp": 0,
+        "round_trip": true
+      },
+      "C0": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed"
+        },
+        "raw_values": 2,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 0,
+        "variables": false,
+        "shape": false,
+        "in_chars": 2568,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C2": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 15,
+        "variables": false,
+        "shape": false,
+        "in_chars": 2547,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C2v": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 8,
+        "variables": true,
+        "shape": false,
+        "in_chars": 2551,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C6": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 15,
+        "variables": false,
+        "shape": true,
+        "in_chars": 2905,
+        "leftover": 0,
+        "unknown": 0
+      }
+    },
+    "mastercard_bin_overmatch": {
+      "masking": {
+        "triggers": 2,
+        "tp": 5,
+        "fn": 0,
+        "fp": 0,
+        "round_trip": true
+      },
+      "C0": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "failed",
+          "tests.test_cases::test_case_3": "passed",
+          "tests.test_cases::test_case_4": "passed",
+          "tests.test_cases::test_case_5": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed",
+          "tests.test_cases::test_case_4": "passed",
+          "tests.test_cases::test_case_5": "passed"
+        },
+        "raw_values": 5,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 0,
+        "variables": false,
+        "shape": false,
+        "in_chars": 3636,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C2": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "failed",
+          "tests.test_cases::test_case_3": "passed",
+          "tests.test_cases::test_case_4": "passed",
+          "tests.test_cases::test_case_5": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed",
+          "tests.test_cases::test_case_4": "passed",
+          "tests.test_cases::test_case_5": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 9,
+        "variables": false,
+        "shape": false,
+        "in_chars": 3627,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C2v": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "failed",
+          "tests.test_cases::test_case_3": "passed",
+          "tests.test_cases::test_case_4": "passed",
+          "tests.test_cases::test_case_5": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed",
+          "tests.test_cases::test_case_4": "passed",
+          "tests.test_cases::test_case_5": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 0,
+        "variables": true,
+        "shape": false,
+        "in_chars": 3629,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C6": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "failed",
+          "tests.test_cases::test_case_3": "passed",
+          "tests.test_cases::test_case_4": "passed",
+          "tests.test_cases::test_case_5": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed",
+          "tests.test_cases::test_case_4": "passed",
+          "tests.test_cases::test_case_5": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 9,
+        "variables": false,
+        "shape": true,
+        "in_chars": 4021,
+        "leftover": 0,
+        "unknown": 0
+      }
+    },
+    "email_local_64_octets": {
+      "masking": {
+        "triggers": 1,
+        "tp": 3,
+        "fn": 0,
+        "fp": 0,
+        "round_trip": true
+      },
+      "C0": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "raw_values": 3,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 0,
+        "variables": false,
+        "shape": false,
+        "in_chars": 3668,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C2": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 5,
+        "variables": false,
+        "shape": false,
+        "in_chars": 3424,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C2v": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 0,
+        "variables": true,
+        "shape": false,
+        "in_chars": 3457,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C6": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 5,
+        "variables": false,
+        "shape": true,
+        "in_chars": 3842,
+        "leftover": 0,
+        "unknown": 0
+      }
+    },
+    "domain_label_63": {
+      "masking": {
+        "triggers": 1,
+        "tp": 3,
+        "fn": 0,
+        "fp": 0,
+        "round_trip": true
+      },
+      "C0": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "raw_values": 3,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 0,
+        "variables": false,
+        "shape": false,
+        "in_chars": 5110,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C2": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 4,
+        "variables": false,
+        "shape": false,
+        "in_chars": 4949,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C2v": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 0,
+        "variables": true,
+        "shape": false,
+        "in_chars": 4993,
+        "leftover": 0,
+        "unknown": 0
+      },
+      "C6": {
+        "status": "fixed",
+        "verification": "structured",
+        "before": {
+          "tests.test_cases::test_case_1": "failed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "after": {
+          "tests.test_cases::test_case_1": "passed",
+          "tests.test_cases::test_case_2": "passed",
+          "tests.test_cases::test_case_3": "passed"
+        },
+        "raw_values": 0,
+        "derived_probe_hits": 0,
+        "bracket_tokens": 4,
+        "variables": false,
+        "shape": true,
+        "in_chars": 5351,
+        "leftover": 0,
+        "unknown": 0
+      }
+    }
+  },
+  "errors": []
+}

@@ -1,0 +1,99 @@
+{
+  "source": "External fixes and test provenance in sources.json",
+  "license": "Per case LICENSE and additional notices, including _oracle",
+  "bugs": [
+    {
+      "id": "kvalue_v3/pydantic_luhn_carry",
+      "path": "pydantic_luhn_carry",
+      "target": "subject.py",
+      "oracle": "_oracle/pydantic_luhn_carry.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "sha256": {
+        "_oracle/pydantic_luhn_carry.py": "3f0dd47ac6d40650fedd8bc30e06eefe7a215643a39cdbb863bc837e17cc616d",
+        "pydantic_luhn_carry/LICENSE": "66badbfe56618ec52ddcbfda62450e43752d16fe1e7cae78d346c7ed10a35306",
+        "pydantic_luhn_carry/subject.py": "83920419e45a4bb36d7f73ef6a34c00ff96bcb58e933b70dd3eea9c65dd05c36",
+        "pydantic_luhn_carry/tests/test_cases.py": "c90d789294b83d7f9602d5b6f66afc91a5c9562a37f6a4ddf058d7bbfdb59208"
+      }
+    },
+    {
+      "id": "kvalue_v3/email_role_typo",
+      "path": "email_role_typo",
+      "target": "subject.py",
+      "oracle": "_oracle/email_role_typo.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "sha256": {
+        "_oracle/email_role_typo.py": "626dfc98b300f7b483c4a16f1e7255c3ec9222bdda08ed63fa59854e1bba4216",
+        "email_role_typo/LICENSE": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "email_role_typo/subject.py": "f68b678e55246f9242322ac940a24eb6a0bacbf442c96c119be74ef1da408394",
+        "email_role_typo/tests/test_cases.py": "a7a1b0279d7e195737e664e1c4f7d33e53262b917eb74ac0054d3d63dc08f9c0"
+      }
+    },
+    {
+      "id": "kvalue_v3/email_domain_length",
+      "path": "email_domain_length",
+      "target": "subject.py",
+      "oracle": "_oracle/email_domain_length.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "sha256": {
+        "_oracle/email_domain_length.py": "cb8f65cc3a458c102f9ffe6f91ed96855e8a8af9e7fc310c59c2ef3e5e688349",
+        "email_domain_length/LICENSE": "672179752e109134a3fb2bdd0780b29fdb7a03974f0f586a13aead5129562d4c",
+        "email_domain_length/subject.py": "a4fd06395ca60c70e86dfad479af2ef0f323b6c72e9bc0fd140dd25c02ef0bd7",
+        "email_domain_length/tests/test_cases.py": "a31a07e9219bebba3a50a385c825954ca6064bf7a2d4d51bb5a7f37df8916caf"
+      }
+    },
+    {
+      "id": "kvalue_v3/pydantic_name_email_quote",
+      "path": "pydantic_name_email_quote",
+      "target": "subject.py",
+      "oracle": "_oracle/pydantic_name_email_quote.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "sha256": {
+        "_oracle/pydantic_name_email_quote.py": "3efb323a3b1bb1f63bca00bfb6787e0b4c387073e11448cad1ef6d0e101f8a77",
+        "pydantic_name_email_quote/LICENSE": "a9e186f3ca16b5eef84318e7a701721351a00cb7b8ae3a4394b67b49e3529ef3",
+        "pydantic_name_email_quote/subject.py": "f9dfd25454cca8af93c506aa6bd63c54af012f90b48c96dddfedaf6c515963a4",
+        "pydantic_name_email_quote/tests/test_cases.py": "d6b0779b717537ff09e86c219b585cfaa4bfa153839843cc90a3570cb940b381"
+      }
+    },
+    {
+      "id": "kvalue_v3/mastercard_bin_overmatch",
+      "path": "mastercard_bin_overmatch",
+      "target": "subject.py",
+      "oracle": "_oracle/mastercard_bin_overmatch.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "sha256": {
+        "_oracle/mastercard_bin_overmatch.py": "4f3248cb985488db6482af87b52580485ed704b0ee5617ddd7aacf8f15c4e88b",
+        "mastercard_bin_overmatch/LICENSE": "43f5c5d4ed194818baae8b6e2d2d09e9630752392efaa4b3f8da673d9a1a844a",
+        "mastercard_bin_overmatch/LICENSE.luhn": "8fbc89e3412e3dd38c2b21c7728b8d6a854b583d21cc1e31200c86f7ee0c4712",
+        "mastercard_bin_overmatch/subject.py": "91ea49bafafb553221d2d5fce26258b4c3f14771fce7342a8637c0dfa8724330",
+        "mastercard_bin_overmatch/tests/test_cases.py": "40c455b2bcaebae33c517a91c02f582e955751db34f69ea18ecfa448855ee54b"
+      }
+    },
+    {
+      "id": "kvalue_v3/email_local_64_octets",
+      "path": "email_local_64_octets",
+      "target": "subject.py",
+      "oracle": "_oracle/email_local_64_octets.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "sha256": {
+        "_oracle/email_local_64_octets.py": "796b8b79469df8f14e6e5b6c36a1ec8aae9875a6c9bbcd85f7c6b1e3fa9764a3",
+        "email_local_64_octets/LICENSE": "a7fd9d761c7ca1c6508b9baf030f6e21f5752d1caea3e49a270634aa9ef01e6f",
+        "email_local_64_octets/LICENSE.django": "b846415d1b514e9c1dff14a22deb906d794bc546ca6129f950a18cd091e2a669",
+        "email_local_64_octets/subject.py": "7d55c468d219d40a943e9deb6fcb312a00b0fda819431e3f9cd41c2a1d0fda59",
+        "email_local_64_octets/tests/test_cases.py": "a554cce059716c5f1a6bc69895611a23d60db6b3e5d972323b765f7c57728036"
+      }
+    },
+    {
+      "id": "kvalue_v3/domain_label_63",
+      "path": "domain_label_63",
+      "target": "subject.py",
+      "oracle": "_oracle/domain_label_63.py",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "sha256": {
+        "_oracle/domain_label_63.py": "d0ceda85ca90b1396713433e8b9a5f937d8b53cbb0ea63d15a992dda5d4ecfd5",
+        "domain_label_63/LICENSE": "b846415d1b514e9c1dff14a22deb906d794bc546ca6129f950a18cd091e2a669",
+        "domain_label_63/subject.py": "082a4bc0a6df2682c20741fc4ef845a48d93788e2171a4cf3e3c928163362c72",
+        "domain_label_63/tests/test_cases.py": "c1b38da04ef52ec05583742a675f6f7cd6d88083f27b8222c862fd17b13e5905"
+      }
+    }
+  ]
+}
