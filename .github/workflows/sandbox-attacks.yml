@@ -1,0 +1,34 @@
+# E5 샌드박스 공격 실험 (docs/prereg/2026-12-15-sandbox-attacks.md)
+# Actions → Sandbox attacks → Run workflow. LLM 키 · 쓰기 권한 없음.
+name: Sandbox attacks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  attacks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - run: docker build -f docker/sandbox.Dockerfile -t secure-autofix-sandbox:py312 .
+      - name: 공격 실행
+        run: |
+          df -h / | tail -1
+          python scripts/eval_sandbox_attacks.py --out eval_sandbox
+          df -h / | tail -1
+          cat eval_sandbox/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
+        with:
+          name: sandbox-attacks
+          path: eval_sandbox/
