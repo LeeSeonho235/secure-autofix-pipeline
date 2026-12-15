@@ -1,0 +1,677 @@
+{
+  "kind": "plan",
+  "jobs": [
+    {
+      "bug_id": "pydantic_luhn_carry",
+      "condition": "C0",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "pydantic_luhn_carry-C0-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_luhn_carry",
+      "condition": "C2",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "pydantic_luhn_carry-C2-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_luhn_carry",
+      "condition": "C2v",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "pydantic_luhn_carry-C2v-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_luhn_carry",
+      "condition": "C6",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "pydantic_luhn_carry-C6-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_luhn_carry",
+      "condition": "C2",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "pydantic_luhn_carry-C2-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_luhn_carry",
+      "condition": "C2v",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "pydantic_luhn_carry-C2v-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_luhn_carry",
+      "condition": "C6",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "pydantic_luhn_carry-C6-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_luhn_carry",
+      "condition": "C0",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "pydantic_luhn_carry-C0-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_luhn_carry",
+      "condition": "C2v",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "pydantic_luhn_carry-C2v-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_luhn_carry",
+      "condition": "C6",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "pydantic_luhn_carry-C6-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_luhn_carry",
+      "condition": "C0",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "pydantic_luhn_carry-C0-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_luhn_carry",
+      "condition": "C2",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "pydantic_luhn_carry-C2-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_role_typo",
+      "condition": "C0",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "email_role_typo-C0-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_role_typo",
+      "condition": "C2",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "email_role_typo-C2-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_role_typo",
+      "condition": "C2v",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "email_role_typo-C2v-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_role_typo",
+      "condition": "C6",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "email_role_typo-C6-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_role_typo",
+      "condition": "C2",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "email_role_typo-C2-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_role_typo",
+      "condition": "C2v",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "email_role_typo-C2v-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_role_typo",
+      "condition": "C6",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "email_role_typo-C6-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_role_typo",
+      "condition": "C0",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "email_role_typo-C0-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_role_typo",
+      "condition": "C2v",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "email_role_typo-C2v-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_role_typo",
+      "condition": "C6",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "email_role_typo-C6-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_role_typo",
+      "condition": "C0",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "email_role_typo-C0-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_role_typo",
+      "condition": "C2",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "email_role_typo-C2-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_domain_length",
+      "condition": "C0",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "email_domain_length-C0-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_domain_length",
+      "condition": "C2",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "email_domain_length-C2-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_domain_length",
+      "condition": "C2v",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "email_domain_length-C2v-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_domain_length",
+      "condition": "C6",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "email_domain_length-C6-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_domain_length",
+      "condition": "C2",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "email_domain_length-C2-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_domain_length",
+      "condition": "C2v",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "email_domain_length-C2v-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_domain_length",
+      "condition": "C6",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "email_domain_length-C6-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_domain_length",
+      "condition": "C0",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "email_domain_length-C0-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_domain_length",
+      "condition": "C2v",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "email_domain_length-C2v-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_domain_length",
+      "condition": "C6",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "email_domain_length-C6-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_domain_length",
+      "condition": "C0",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "email_domain_length-C0-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_domain_length",
+      "condition": "C2",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "email_domain_length-C2-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_name_email_quote",
+      "condition": "C0",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "pydantic_name_email_quote-C0-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_name_email_quote",
+      "condition": "C2",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "pydantic_name_email_quote-C2-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_name_email_quote",
+      "condition": "C2v",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "pydantic_name_email_quote-C2v-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_name_email_quote",
+      "condition": "C6",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "pydantic_name_email_quote-C6-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_name_email_quote",
+      "condition": "C2",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "pydantic_name_email_quote-C2-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_name_email_quote",
+      "condition": "C2v",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "pydantic_name_email_quote-C2v-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_name_email_quote",
+      "condition": "C6",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "pydantic_name_email_quote-C6-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_name_email_quote",
+      "condition": "C0",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "pydantic_name_email_quote-C0-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_name_email_quote",
+      "condition": "C2v",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "pydantic_name_email_quote-C2v-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_name_email_quote",
+      "condition": "C6",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "pydantic_name_email_quote-C6-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_name_email_quote",
+      "condition": "C0",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "pydantic_name_email_quote-C0-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "pydantic_name_email_quote",
+      "condition": "C2",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "pydantic_name_email_quote-C2-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "mastercard_bin_overmatch",
+      "condition": "C0",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "mastercard_bin_overmatch-C0-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "mastercard_bin_overmatch",
+      "condition": "C2",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "mastercard_bin_overmatch-C2-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "mastercard_bin_overmatch",
+      "condition": "C2v",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "mastercard_bin_overmatch-C2v-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "mastercard_bin_overmatch",
+      "condition": "C6",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "mastercard_bin_overmatch-C6-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "mastercard_bin_overmatch",
+      "condition": "C2",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "mastercard_bin_overmatch-C2-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "mastercard_bin_overmatch",
+      "condition": "C2v",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "mastercard_bin_overmatch-C2v-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "mastercard_bin_overmatch",
+      "condition": "C6",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "mastercard_bin_overmatch-C6-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "mastercard_bin_overmatch",
+      "condition": "C0",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "mastercard_bin_overmatch-C0-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "mastercard_bin_overmatch",
+      "condition": "C2v",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "mastercard_bin_overmatch-C2v-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "mastercard_bin_overmatch",
+      "condition": "C6",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "mastercard_bin_overmatch-C6-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "mastercard_bin_overmatch",
+      "condition": "C0",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "mastercard_bin_overmatch-C0-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "mastercard_bin_overmatch",
+      "condition": "C2",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "mastercard_bin_overmatch-C2-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_local_64_octets",
+      "condition": "C0",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "email_local_64_octets-C0-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_local_64_octets",
+      "condition": "C2",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "email_local_64_octets-C2-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_local_64_octets",
+      "condition": "C2v",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "email_local_64_octets-C2v-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_local_64_octets",
+      "condition": "C6",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "email_local_64_octets-C6-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_local_64_octets",
+      "condition": "C2",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "email_local_64_octets-C2-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_local_64_octets",
+      "condition": "C2v",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "email_local_64_octets-C2v-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_local_64_octets",
+      "condition": "C6",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "email_local_64_octets-C6-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_local_64_octets",
+      "condition": "C0",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "email_local_64_octets-C0-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_local_64_octets",
+      "condition": "C2v",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "email_local_64_octets-C2v-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_local_64_octets",
+      "condition": "C6",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "email_local_64_octets-C6-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_local_64_octets",
+      "condition": "C0",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "email_local_64_octets-C0-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "email_local_64_octets",
+      "condition": "C2",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "email_local_64_octets-C2-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "domain_label_63",
+      "condition": "C0",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "domain_label_63-C0-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "domain_label_63",
+      "condition": "C2",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "domain_label_63-C2-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "domain_label_63",
+      "condition": "C2v",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "domain_label_63-C2v-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "domain_label_63",
+      "condition": "C6",
+      "repetition": 1,
+      "max_attempts": 3,
+      "session_id": "domain_label_63-C6-1",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "domain_label_63",
+      "condition": "C2",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "domain_label_63-C2-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "domain_label_63",
+      "condition": "C2v",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "domain_label_63-C2v-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "domain_label_63",
+      "condition": "C6",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "domain_label_63-C6-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "domain_label_63",
+      "condition": "C0",
+      "repetition": 2,
+      "max_attempts": 3,
+      "session_id": "domain_label_63-C0-2",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "domain_label_63",
+      "condition": "C2v",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "domain_label_63-C2v-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "domain_label_63",
+      "condition": "C6",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "domain_label_63-C6-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "domain_label_63",
+      "condition": "C0",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "domain_label_63-C0-3",
+      "model": "anthropic/claude-haiku-5.5"
+    },
+    {
+      "bug_id": "domain_label_63",
+      "condition": "C2",
+      "repetition": 3,
+      "max_attempts": 3,
+      "session_id": "domain_label_63-C2-3",
+      "model": "anthropic/claude-haiku-5.5"
+    }
+  ]
+}
