@@ -4,6 +4,9 @@ name: Sandbox attacks
 
 on:
   workflow_dispatch:
+  # 임시: main 에 들어가기 전 실험 브랜치에서 한 번 돌리기 위한 트리거 (병합 전에 지운다)
+  push:
+    branches: [exp/sandbox-attacks]
 
 permissions:
   contents: read
