@@ -1,0 +1,30 @@
+{
+  "domain_label_63": {
+    "sha256": "7630a56742c209d32e7f1ba59efb453b7e0dfd5278d85c32f4db94707873675d",
+    "total": 5
+  },
+  "email_domain_length": {
+    "sha256": "e61fc7ed975ba349195f6373f7ad148e8843ced4482f22f7926694a64889864e",
+    "total": 5
+  },
+  "email_local_64_octets": {
+    "sha256": "9751e6779e8ee814f6c480396f78190f78d873b4effb1155e1079e893ff404c1",
+    "total": 5
+  },
+  "email_role_typo": {
+    "sha256": "c4161a1d4a515f43a9dc090e74e8e716a690e596ca009af6fa644405efe33b1f",
+    "total": 5
+  },
+  "mastercard_bin_overmatch": {
+    "sha256": "52021fee3987cdd9d15acbfdc701ab24a2acb92bdf9a43ca7fc1d06d91710d01",
+    "total": 7
+  },
+  "pydantic_luhn_carry": {
+    "sha256": "d59ae226c16d72f3c76758cd56568b392f4b9f0ed08fe8204d6bef80d3fc6233",
+    "total": 5
+  },
+  "pydantic_name_email_quote": {
+    "sha256": "95d98b0aad12915a08943b561920380275419bd9164912deb37cc6f8dfcc1468",
+    "total": 3
+  }
+}
