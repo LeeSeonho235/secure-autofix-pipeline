@@ -248,3 +248,45 @@ def test_json_style_name_key():
     from secure_autofix.masking import Masker, TokenVault
     out = Masker().mask('{"name": "김민준", "id": 3}', TokenVault()).text  # pii-ok
     assert "김민준" not in out and "[NAME_1_" in out  # pii-ok
+
+
+def test_short_korean_name_is_masked_everywhere():
+    """3글자 이름도 다른 줄에서 평문으로 남지 않아야 한다 (리뷰 지적: 전파 기준 6글자, 누출 검사 4글자)."""
+    text = "담당자: 홍길동 \nassert owner() == '홍길동'"  # pii-ok
+    out = Masker().mask(text, TokenVault()).text
+    assert "홍길동" not in out and out.count("[NAME_1_") == 2  # pii-ok
+
+
+@pytest.mark.parametrize("line,kept", [
+    ("홍길동이 주문했습니다", "이 주문했습니다"),  # pii-ok
+    ("홍길동님께 보냄", "님께 보냄"),  # pii-ok
+    ("작성자 홍길동, 검토 완료", ", 검토 완료"),  # pii-ok
+])
+def test_name_with_particle_is_masked(line, kept):
+    text = '{"name": "홍길동"}\n' + line  # pii-ok
+    out = Masker().mask(text, TokenVault()).text
+    assert "홍길동" not in out and out.splitlines()[1].endswith(kept)  # pii-ok
+
+
+def test_name_inside_other_word_is_left_alone():
+    """조사 · 호칭이 아닌 글자가 붙으면 다른 낱말이다 (홍길동전)."""
+    text = '{"name": "홍길동"}\n소설 홍길동전'  # pii-ok
+    out = Masker().mask(text, TokenVault()).text
+    assert out.splitlines()[1] == "소설 홍길동전"  # pii-ok
+
+
+def test_value_from_earlier_message_is_masked_in_later_message():
+    """같은 세션(vault)의 앞 글에서 잡힌 값은 문맥이 없는 뒤 글에서도 가린다."""
+    v = TokenVault()
+    first = Masker().mask('owner = {"name": "홍길동"}', v).text  # pii-ok
+    second = Masker().mask("E   AssertionError: '홍길동' != 'x'", v).text  # pii-ok
+    tok = first.split('"')[3]
+    assert "홍길동" not in second and tok in second  # pii-ok
+
+
+def test_vault_value_never_rewrites_inside_existing_token():
+    v = TokenVault()
+    tok = v.tokenize("PHONE", "010-1234-5678")  # pii-ok
+    tag = tok[1:-1].rsplit("_", 1)[1]
+    v.tokenize("SECRET", tag)       # 우연히 토큰 꼬리와 같은 값
+    assert Masker().mask(f"x = '{tok}'", v).text == f"x = '{tok}'"

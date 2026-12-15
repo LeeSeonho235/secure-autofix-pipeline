@@ -16,9 +16,17 @@ from pathlib import Path
 from ..llm import LLMClient, Messages
 from ..masking import Masker, TokenVault
 from ..masking.legend import build_legend
-from ..masking.masker import TOKEN_RE
+from ..masking.masker import TOKEN_RE, propagate_min_len, token_entity, value_occurrences
 
 log = logging.getLogger("secure_autofix.gateway")
+
+
+def leaks_value(blob: str, value: str, entity: str) -> bool:
+    """외부로 나갈 글에 원래 값이 남았는지. 4글자 이상은 어디에 있든(낱말 속이어도) 누출로 본다.
+    그보다 짧은 값(대부분의 한국 이름)은 낱말로 나올 때만 본다(조사 · 호칭이 붙은 경우 포함)."""
+    if len(value) >= 4 and value in blob:
+        return True
+    return len(value) >= propagate_min_len(entity) and bool(value_occurrences(blob, value, entity))
 
 
 @dataclass
@@ -88,7 +96,7 @@ class SecureGateway:
             return
         blob = "\n".join(m["content"] for m in masked)
         for token, value in vault.tokens.items():
-            if len(value) >= 4 and value in blob:
+            if leaks_value(blob, value, token_entity(token)):
                 raise PermissionError(f"마스킹 누락 감지: {token} 의 원본 값이 외부 전송 데이터에 남아 있음")
 
     def chat_stream(self, messages: Messages, vault: TokenVault, session_id: str | None = None,

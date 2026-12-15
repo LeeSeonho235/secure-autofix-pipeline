@@ -39,6 +39,11 @@ class TokenVault:
             self._token_to_value[token] = value
             return token
 
+    def known_values(self) -> list[tuple[str, str]]:
+        """(엔티티, 원래 값) 목록. 같은 세션의 앞 메시지에서 잡힌 값을 뒤 메시지에서도 가리는 데 쓴다."""
+        with self._lock:
+            return list(self._value_to_token)
+
     def lookup(self, token: str) -> str | None:
         return self._token_to_value.get(token)
 
