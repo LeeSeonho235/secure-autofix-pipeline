@@ -24,10 +24,12 @@ import shutil
 import sys
 import tempfile
 import time
+import zlib
 from math import comb
 from pathlib import Path
 
 from secure_autofix.agent import RepairAgent
+from secure_autofix.agent.standin import StandinCheck
 from secure_autofix.llm import ScriptedLLM, build_client
 from secure_autofix.masking import Masker, default_detectors
 from secure_autofix.proxy import SecureGateway
@@ -114,6 +116,10 @@ def main() -> int:
     ap.add_argument("--no-mask", action="store_true", help="--mask-mode none 과 같음 (이전 이름)")
     ap.add_argument("--inject-fake-pii", action="store_true", help="대상 파일 맨 위에 가짜 PII 주석 삽입")
     ap.add_argument("--only", default=None, help="쉼표로 구분한 버그 id 일부만")
+    ap.add_argument("--standin", type=int, default=0, metavar="K",
+                    help="대역 검사 K번 (0 = 끔). docs/prereg/2026-12-15-standin-check.md 실험 B")
+    ap.add_argument("--standin-level", choices=["full", "shape"], default=None,
+                    help="대역이 지킬 범례 수준 (기본: legend_shape 면 shape, 아니면 full)")
     ap.add_argument("--out", default="eval_out")
     args = ap.parse_args()
 
@@ -154,7 +160,13 @@ def main() -> int:
             meter = Meter(inner)
             legend = {"legend": True, "legend_shape": "shape"}.get(args.mask_mode, False)
             gateway = MeteredGateway(meter, masker, legend=legend)
-            agent = RepairAgent(gateway, sandbox, bug["test_cmd"], args.max_attempts)
+            standin = None
+            if args.standin:
+                # 버그 · 반복마다 고정된 seed (다시 돌려도 같은 대역)
+                standin = StandinCheck(rounds=args.standin,
+                                       level=args.standin_level or ("shape" if args.mask_mode == "legend_shape" else "full"),
+                                       seed=zlib.crc32(f"{bug['id']}:{i}".encode()) ^ 20261215)
+            agent = RepairAgent(gateway, sandbox, bug["test_cmd"], args.max_attempts, standin=standin)
             t0 = time.perf_counter()
             try:
                 result = agent.run(work)
@@ -193,6 +205,7 @@ def main() -> int:
                 "llm_error_samples": error_samples, "error": err,
                 "leftover_tokens": gateway.leftover, "leftover_in_patch": gateway.leftover_patch,
                 "unknown_tokens": gateway.unknown, "attempts_detail": detail,
+                "standin": result.standin if result else [],
             })
             shutil.rmtree(work.parent, ignore_errors=True)
             print(f"{bug['id']:<40} run {i}: {status:<16} attempts={len(attempts)} {dur:.1f}s", flush=True)
@@ -228,6 +241,11 @@ def main() -> int:
         "leftover_in_patch": sum(r["leftover_in_patch"] for r in runs),
         "unknown_tokens": sum(r["unknown_tokens"] for r in runs),
         "structured_verification_runs": sum(r["verification"] == "structured" for r in runs),
+        "standin_k": args.standin,
+        "standin_checks": sum(len(r["standin"]) for r in runs),
+        "standin_fallbacks": sum(c["verdict"] == "fallback" for r in runs for c in r["standin"]),
+        "standin_derived_spans": sum(c["derived_spans"] for r in runs for c in r["standin"]),
+        "standin_seconds": round(sum(c["seconds"] for r in runs for c in r["standin"]), 1),
         "date": time.strftime("%Y-%m-%d"),
     }
     (out_dir / "results.json").write_text(json.dumps({"summary": summary, "runs": runs}, ensure_ascii=False,

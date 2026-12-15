@@ -106,15 +106,38 @@ def render_pr_body(result: RepairResult, test_command: str, masker: Masker | Non
 </details>
 
 ### 🔒 보안 프록시 마스킹 통계
-외부 LLM 으로 전송되기 전에 아래 항목이 토큰으로 치환되었습니다. 원본 값은 외부로 전송되지 않았습니다.
+외부 LLM 으로 전송되기 전에 탐지기가 찾은 아래 값들이 토큰으로 치환되었습니다.
 
 | 엔티티 | 개수 |
 |---|---|
 {masked_rows}
 
+{_standin_section(result)}
+
 ---
 세션 ID: `{result.session_id}`
 """
+
+
+_VERDICT_KO = {"checked": "검사함", "partial": "일부 검사 (대역을 못 만든 값 있음)",
+               "fallback": "같은 실패 재현 실패 → 로그 대신 실패 테스트 목록만 전송", "skipped": "바꿀 값 없음"}
+
+
+def _standin_section(result: RepairResult) -> str:
+    if not result.standin:
+        return ("### 🔍 대역 검사\n꺼짐. 실패 로그에서 코드가 바꾼 모양의 값(파생 값)은 검사하지 않았습니다 "
+                "(`--standin-check K` 로 켤 수 있습니다).")
+    rows = "\n".join(
+        f"| {'첫 실패 로그' if i == 0 else f'재시도 로그 {i}'} | {_VERDICT_KO.get(r['verdict'], r['verdict'])} | "
+        f"{r['rounds']} | {r['derived_spans']} | {r['unstable_spans']} | {', '.join(r['unchecked']) or '-'} |"
+        for i, r in enumerate(result.standin))
+    return ("### 🔍 대역 검사\n"
+            "실패 로그를 대역 값(범례 속성만 같은 가짜 값)으로 다시 돌려, 진짜 값에 따라 바뀐 구간을 가렸습니다. "
+            "대역 값은 외부로 나가지 않았습니다.\n\n"
+            "| 로그 | 판정 | 대역 실행 | 가린 파생 구간 | 잡음 구간 | 검사 못 한 값 |\n|---|---|---|---|---|---|\n"
+            f"{rows}\n\n"
+            "> 정해진 횟수의 실행에서 **관측된** 차이만 가립니다. 놓친 누출이 없다는 보장은 아닙니다. "
+            "출력이 진짜와 같을 확률이 p 인 누출은 k 번 모두 같게 나와 p^k 확률로 놓칩니다.")
 
 
 @dataclass

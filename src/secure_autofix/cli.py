@@ -93,9 +93,16 @@ def cmd_repair(args) -> int:
     sandbox = build_sandbox(args.sandbox, **sbx_kwargs)
 
     failure_log = Path(args.failure_log).read_text(encoding="utf-8") if args.failure_log else None
+    standin = None
+    if args.standin_check:
+        from .agent.standin import StandinCheck
+        # 범례를 끈 경우에도 모양 수준으로 검사한다 (그때는 모양 정보가 공개 범위로 취급된다)
+        standin = StandinCheck(rounds=args.standin_check,
+                               level=args.standin_level or ("full" if args.legend else "shape"))
     agent = RepairAgent(gateway, sandbox, args.test_cmd, args.max_attempts, test_timeout=args.test_timeout,
                         policy=PatchPolicy(allow_test_edits=args.allow_test_edits, allow_new_files=args.allow_new_files,
-                                    risky_code="warn" if args.allow_risky_code else "block"))
+                                    risky_code="warn" if args.allow_risky_code else "block"),
+                        standin=standin)
     result = agent.run(repo, failure_log)
 
     print(f"\n=== 결과: {result.status} (시도 {len(result.attempts)}회) ===")
@@ -126,6 +133,7 @@ def cmd_repair(args) -> int:
                           "report": a.verdict.report.to_dict() if a.verdict and a.verdict.report else None,
                           "error": red(a.error[-2000:]), "masked": a.masked_entities} for a in result.attempts],
             "diff": red(result.diff),
+            "standin": result.standin,
         }, ensure_ascii=False, indent=2), encoding="utf-8")
 
     ci_url = None
@@ -219,6 +227,11 @@ def build_parser() -> argparse.ArgumentParser:
                    help="외부 LLM 으로 나간 메시지(마스킹 후)와 응답을 JSONL 로 저장 (데모 · 감사용)")
     p.add_argument("--legend", action=argparse.BooleanOptionalAction, default=True,
                    help="토큰 범례(형식 · 유효성 같은 구조 정보)를 프롬프트 맨 위에 붙임 (기본 켬, docs/evaluation.md 3장)")
+    p.add_argument("--standin-check", type=int, default=0, metavar="K",
+                   help="대역 검사: 실패 로그를 대역 값으로 K번 다시 돌려 진짜 값에 따라 바뀌는 구간을 가림 "
+                        "(0 = 끔, 기본 끔. docs/prereg/2026-12-15-standin-check.md)")
+    p.add_argument("--standin-level", choices=["full", "shape"], default=None,
+                   help="대역이 지킬 범례 수준 (기본: --legend 면 full, 아니면 shape)")
     p.add_argument("--llm", default=os.getenv("LLM_PROVIDER", "openai"),
                    choices=["openai", "openai-compatible", "vllm", "ollama", "anthropic", "mock"])
     p.add_argument("--llm-base-url", default=None, help="예: 사내 보안 프록시 http://proxy:8080/v1")
