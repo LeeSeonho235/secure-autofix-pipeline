@@ -314,6 +314,24 @@
           "title": "Repair Attempts",
           "type": "integer"
         },
+        "api_requests": {
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Api Requests",
+          "type": "integer"
+        },
+        "valid_responses": {
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Valid Responses",
+          "type": "integer"
+        },
+        "uncertain_requests": {
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Uncertain Requests",
+          "type": "integer"
+        },
         "execution_time": {
           "anyOf": [
             {
@@ -364,6 +382,9 @@
         "hidden_test_success",
         "public_pass_hidden_fail",
         "repair_attempts",
+        "api_requests",
+        "valid_responses",
+        "uncertain_requests",
         "execution_time",
         "masking_metrics",
         "exposure_metrics",

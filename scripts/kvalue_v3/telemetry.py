@@ -20,6 +20,10 @@ from .records import Exposure, Masking, Request, Tokens
 EMPTY = Tokens(input_tokens=None, output_tokens=None, reasoning_tokens=None)
 
 
+class UncertainDispatch(RuntimeError):
+    """Stop the current v3 repair. The provider may already have billed this request."""
+
+
 def usage(client) -> Tokens:
     info = getattr(client, "last_usage", None) or {}
     if not isinstance(info, dict):
@@ -87,10 +91,12 @@ class CounterClient:
         previous = getattr(self.client, "last_usage", None)
         try:
             output = self.client.complete(messages, **kwargs)
+            if not isinstance(output, str) or not output.strip():
+                raise ValueError("missing_text")
         except Exception:
             self._record("call_error", exposure)
-            # The repair loop may include error messages in its next prompt.
-            raise ValueError("client_error") from None
+            # Do not let RepairAgent's recoverable ValueError path send another request.
+            raise UncertainDispatch("call_error") from None
         # Never charge a second request using stale counters from a previous response.
         current = getattr(self.client, "last_usage", None)
         provider = getattr(self.client, "last_provider", None)

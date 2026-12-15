@@ -22,7 +22,13 @@ from kvalue_v3.controls import EDITS, NAME, Control  # noqa: E402
 from kvalue_v3.hidden import grade, suite  # noqa: E402
 from kvalue_v3.records import Row, checked, resources, successes, totals  # noqa: E402
 from kvalue_v3.runner import catalog, evaluate, preview, public_files  # noqa: E402
-from kvalue_v3.telemetry import CountedGateway, measure, usage  # noqa: E402
+from kvalue_v3.telemetry import (  # noqa: E402
+    CountedGateway,
+    CounterClient,
+    UncertainDispatch,
+    measure,
+    usage,
+)
 from validate_kvalue_v3 import labels  # noqa: E402
 
 DOC = ROOT / "docs/kvalue_v3"
@@ -133,6 +139,8 @@ def test_two_calls_separate_workspaces_and_no_hidden_feedback():
     assert all(files == {TARGET, TEST} for files in sandbox.files)
     assert len(set(sandbox.paths)) == 3 and not any(p.exists() for p in sandbox.paths)
     assert client.calls == row["repair_attempts"] == 2 and not client.saw_hidden
+    assert row["api_requests"] == row["valid_responses"] == 2
+    assert row["uncertain_requests"] == 0
     assert not row["first_attempt_success"] and row["final_success"]
     assert row["public_test_result"] == "passed" and row["hidden_test_result"] == "failed"
     assert not row["hidden_test_success"] and row["public_pass_hidden_fail"]
@@ -157,6 +165,9 @@ def test_hidden_error_preserves_first_attempt_and_public_success():
     assert row["first_attempt_success"] and row["final_success"] and client.calls == 1
     assert row["hidden_test_result"] == "infra_error" and counts is None
     assert row["hidden_test_success"] is None and not row["public_pass_hidden_fail"]
+    assert row["api_requests"] == row["valid_responses"] == 1
+    group = analyze_table([row])["groups"]["all"]
+    assert group["conditions"]["C2"]["run_rates"]["hidden_failure_given_public_pass"]["rate"] is None
 
 
 def test_bad_baseline_stops_before_dispatch():
@@ -184,8 +195,10 @@ def test_private_error_redacted_in_logs_history_and_output(caplog):
     client = Fixture("error")
     row, _ = evaluate(dict(JOB, condition="C0"), SimulatedSandbox(), client, rates=(1, 4))
     assert row["status"] == "infra_error" and row["cost"]["estimated_cost"] is None
-    assert [r["outcome"] for r in row["requests"]] == ["call_error"] * 3
-    assert row["exposure_metrics"]["intentional_raw_count"] == 3 * len(labels(RECORD))
+    assert [r["outcome"] for r in row["requests"]] == ["call_error"]
+    assert row["exposure_metrics"]["intentional_raw_count"] == len(labels(RECORD))
+    assert client.calls == row["api_requests"] == row["uncertain_requests"] == 1
+    assert row["valid_responses"] == 0
     assert not client.saw_error
     for value in (PRIVATE, SECRET, *labels(RECORD)):
         assert value not in caplog.text + json.dumps(row)
@@ -199,8 +212,78 @@ def test_blocked_before_client_is_not_an_exposure(monkeypatch):
     client = Fixture()
     row, _ = evaluate(JOB, SimulatedSandbox(), client)
     assert row["status"] == "blocked" and client.calls == 0
+    assert row["api_requests"] == row["valid_responses"] == row["uncertain_requests"] == 0
     assert row["exposure_metrics"]["gateway_blocks"] == 1
     assert row["exposure_metrics"]["raw_exposure_count"] == 0 and PRIVATE not in json.dumps(row)
+
+
+@pytest.mark.parametrize(("mode", "responses"), [("fixed", 1), ("always_fail", 2), ("error", 0)])
+def test_replayed_transport_error_is_independent_of_later_answers(monkeypatch, mode, responses):
+    # Historical traces only. Let the synthetic agent replay its former retry behaviour
+    # to prove even a subsequent passing patch cannot change the infrastructure verdict.
+    original = CounterClient.complete
+
+    def replay(self, messages, **kwargs):
+        try:
+            return original(self, messages, **kwargs)
+        except UncertainDispatch:
+            raise ValueError("fixture") from None
+
+    monkeypatch.setattr(CounterClient, "complete", replay)
+
+    class Trace(Fixture):
+        def complete(self, messages, **kwargs):
+            if not self.calls:
+                self.calls += 1
+                raise TimeoutError(PRIVATE)
+            return super().complete(messages, **kwargs)
+
+    client, sandbox = Trace(mode), SimulatedSandbox()
+    row, counts = evaluate(JOB, sandbox, client, rates=(1, 4))
+    assert ("candidate" in sandbox.steps) == (mode == "fixed")
+    assert row["status"] == "infra_error" and row["public_test_result"] == "unverified"
+    assert not row["final_success"] and not row["first_attempt_success"]
+    assert counts is None and "hidden" not in sandbox.steps
+    assert row["api_requests"] == client.calls == (2 if mode == "fixed" else 3)
+    assert row["valid_responses"] == responses
+    assert row["uncertain_requests"] == client.calls - responses
+    assert row["cost"]["estimated_cost"] is None
+    assert analyze_table([row])["groups"]["all"]["conditions"]["C2"]["available_runs"] == 0
+    if mode == "fixed":
+        # Old JSON rows with a late public success must not enter the available denominator.
+        old = {k: v for k, v in row.items()
+               if k not in ("api_requests", "valid_responses", "uncertain_requests")}
+        old.update(status="fixed", final_success=True, public_test_result="passed",
+                   hidden_test_result="passed", hidden_test_success=True)
+        assert checked(old) == row and old["status"] == "fixed"
+
+
+def test_successful_first_response_and_counter_integrity():
+    row, _ = evaluate(JOB, SimulatedSandbox(), Fixture())
+    assert row["api_requests"] == row["valid_responses"] == 1
+    assert row["uncertain_requests"] == 0 and row["first_attempt_success"]
+    assert row["final_success"] and row["hidden_test_success"]
+    for key in ("api_requests", "valid_responses", "uncertain_requests"):
+        with pytest.raises(ValueError, match="Invalid v3 result"):
+            checked({**row, key: 2})
+
+
+@pytest.mark.parametrize("fault", ["timeout", "empty"])
+def test_no_automatic_retransmission_even_if_next_reply_would_fix(fault):
+    class Interrupted(Fixture):
+        def complete(self, messages, **kwargs):
+            if not self.calls:
+                self.calls += 1
+                if fault == "empty":
+                    return "   "
+                raise TimeoutError(PRIVATE)
+            return super().complete(messages, **kwargs)
+
+    client = Interrupted()
+    row, _ = evaluate(JOB, SimulatedSandbox(), client)
+    assert client.calls == row["api_requests"] == row["uncertain_requests"] == 1
+    assert row["status"] == "infra_error" and row["valid_responses"] == 0
+    assert row["hidden_test_result"] == "not_run"
 
 
 def test_probes_count_once_and_distinguish_intentional_disclosure():
@@ -241,7 +324,7 @@ def test_missing_partial_and_stale_usage_do_not_become_zero():
         def complete(self, messages):
             if not messages:
                 self.last_usage = {"prompt_tokens": 8, "reasoning_tokens": 0}
-            return ""
+            return "fixture"
 
     gateway = CountedGateway(RECORD, "C2", Partial())
     gateway.llm.complete([])

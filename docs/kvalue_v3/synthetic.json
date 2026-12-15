@@ -17,6 +17,9 @@
     "hidden_test_success": true,
     "public_pass_hidden_fail": false,
     "repair_attempts": 1,
+    "api_requests": 1,
+    "valid_responses": 1,
+    "uncertain_requests": 0,
     "execution_time": 1.25,
     "masking_metrics": {
       "restoration_failures": 0,
@@ -81,6 +84,9 @@
     "hidden_test_success": false,
     "public_pass_hidden_fail": true,
     "repair_attempts": 2,
+    "api_requests": 2,
+    "valid_responses": 2,
+    "uncertain_requests": 0,
     "execution_time": 2.5,
     "masking_metrics": {
       "restoration_failures": 0,

@@ -76,6 +76,13 @@ class Cost(Aggregate):
     estimated_cost: Amount | None
 
 
+def request_counts(requests: list[Request]) -> dict[str, int]:
+    returned = sum(r.outcome == "returned" for r in requests)
+    errors = sum(r.outcome == "call_error" for r in requests)
+    return {"api_requests": returned + errors, "valid_responses": returned,
+            "uncertain_requests": errors}
+
+
 class Row(Aggregate):
     experiment_id: Literal["v3-dry-v1", "v3-synthetic-v1", "v3-model-v1"]
     kind: Literal["dry_run", "synthetic", "model"]
@@ -94,6 +101,9 @@ class Row(Aggregate):
     hidden_test_success: bool | None
     public_pass_hidden_fail: bool | None
     repair_attempts: Annotated[int, Field(ge=0, le=3)]
+    api_requests: Annotated[int, Field(ge=0, le=3)]
+    valid_responses: Annotated[int, Field(ge=0, le=3)]
+    uncertain_requests: Annotated[int, Field(ge=0, le=3)]
     execution_time: Amount | None
     masking_metrics: Masking
     exposure_metrics: Exposure
@@ -112,6 +122,10 @@ class Row(Aggregate):
             raise ValueError("Inconsistent experiment identity")
         if [r.attempt for r in self.requests] != list(range(1, len(self.requests) + 1)):
             raise ValueError("Invalid request order")
+        if any(getattr(self, k) != v for k, v in request_counts(self.requests).items()):
+            raise ValueError("Inconsistent request counts")
+        if self.uncertain_requests and self.status != "infra_error":
+            raise ValueError("Uncertain request cannot be scored")
         if self.token_usage != totals(self.requests) or self.exposure_metrics != exposure(self.requests):
             raise ValueError("Inconsistent counter totals")
         if self.cost.estimated_cost is not None and None in (
@@ -187,6 +201,18 @@ def cost(tokens: Tokens, rates: tuple[float, float] | None) -> Cost:
 def checked(data: dict) -> dict:
     """Never include the rejected payload in an exception, log or persisted result."""
     try:
+        # Phase 2 checkpoints predate the three counters. Upgrade only the
+        # complete legacy shape in memory. Never rewrite archived results.
+        if isinstance(data, dict) and data.keys().isdisjoint(
+            {"api_requests", "valid_responses", "uncertain_requests"}
+        ):
+            counts = request_counts([Request.model_validate(r) for r in data["requests"]])
+            data = {**data, **counts}
+            if counts["uncertain_requests"] and data.get("status") in ("fixed", "failed", "blocked"):
+                data.update(status="infra_error", public_test_result="unverified",
+                            hidden_test_result="not_run", hidden_test_success=None,
+                            first_attempt_success=False, final_success=False,
+                            public_pass_hidden_fail=False)
         return Row.model_validate(data).model_dump(mode="json")
     except (ValueError, TypeError, KeyError):
         raise ValueError("Invalid v3 result") from None
@@ -194,7 +220,8 @@ def checked(data: dict) -> dict:
 
 def resources(rows: list[dict]) -> dict:
     """RQ4, within a condition. Missing values never become zero."""
-    metrics = {k: [] for k in ("repair_attempts", "execution_time", "estimated_cost",
+    metrics = {k: [] for k in ("repair_attempts", "api_requests", "valid_responses",
+                                "uncertain_requests", "execution_time", "estimated_cost",
                                 *Tokens.model_fields, *Masking.model_fields, *Exposure.model_fields)}
     for data in rows:
         row = checked(data)

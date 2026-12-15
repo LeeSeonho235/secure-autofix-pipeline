@@ -18,8 +18,8 @@ from secure_autofix.agent.verify import parse_junit, split_canary
 from secure_autofix.masking import TokenVault
 
 from .hidden import grade
-from .records import Row, checked, cost, exposure, successes, totals
-from .telemetry import CountedGateway
+from .records import Row, checked, cost, exposure, request_counts, successes, totals
+from .telemetry import CountedGateway, UncertainDispatch
 
 
 def catalog():
@@ -62,7 +62,7 @@ def make_row(job, gateway, *, status, kind, attempts=0, verification="not_run",
         public_pass_hidden_fail=None if preview else final and hidden == "failed",
         repair_attempts=attempts, execution_time=seconds, token_usage=tokens, cost=cost(tokens, rates),
         exposure_metrics=exposure(gateway.requests), masking_metrics=gateway.counts(),
-        requests=gateway.requests,
+        requests=gateway.requests, **request_counts(gateway.requests),
     )
     return checked(row.model_dump())
 
@@ -138,16 +138,22 @@ def evaluate(job, sandbox, client, *, kind="synthetic", rates=None):
         if kind == "model" and gateway.llm.providers:
             require(len(gateway.llm.providers) == 1 and None not in gateway.llm.providers,
                     "Unavailable or inconsistent provider")
-        if status == "fixed":
+        # Also handle replayed or legacy traces that continued after a transport error.
+        if (any(r.outcome == "call_error" for r in gateway.requests)
+                or any(a.sandbox and (a.sandbox.timed_out or not a.verdict.report)
+                       for a in result.attempts)):
+            status = "infra_error"
+        elif status == "fixed":
             require(set(result.changes) == {TARGET} and verification == "structured"
                     and checks.complete(result.final.sandbox)
                     and result.final.verdict.report.results == dict.fromkeys(checks.expected, "passed"),
                     "Invalid public patch")
-        elif status not in ("failed", "blocked") or any(
-            r.outcome == "call_error" for r in gateway.requests
-        ) or any(a.sandbox and (a.sandbox.timed_out or not a.verdict.report)
-                 for a in result.attempts):
+        elif status not in ("failed", "blocked"):
             status = "infra_error"
+    except UncertainDispatch:
+        status, attempts = "infra_error", len(gateway.requests)
+        verification = "structured" if checks.started else "not_run"
+        seconds = time.monotonic() - start
     except Exception:
         status, attempts = "infra_error", len(gateway.requests)
         seconds = time.monotonic() - start
