@@ -1,6 +1,15 @@
 # kvalue_v3 인수인계 · 2026-12-16 KST
 
-## 현재 상태 · 2단계
+## 현재 상태 · 3단계
+
+[브랜치](https://github.com/LeeSeonho235/secure-autofix-pipeline/tree/feat/kvalue-v3-external-benchmark) 원격 push와 [Run 49579121998](https://github.com/LeeSeonho235/secure-autofix-pipeline/actions/runs/49579121998) 실증 검증을 완료했다. **검증한 커밋은 `9faf08a4ab5106bad16d5fb9df5adaef8e9f5517`이다.** 이후 보고서와 실행 증거는 별도 커밋으로 관리한다. main·다른 브랜치 변경, PR·병합, 모델 연결, 유료 호출은 없었다.
+
+- [3단계 보고서](kvalue_v3_phase3_report.md)와 [판정 기준 보완](prereg/2026-12-16-kvalue-v3-infra.md)을 먼저 읽는다. 본문에 나오는 1·2단계 SHA는 기존 로컬 값이다. 개인 이메일을 보호하기 위해 기존 이력을 `refs/local-backups/kvalue-v3-prepublish`에 보관하고, 각 파일 트리가 동일한 noreply 이력을 게시했다. 원본과 게시 SHA의 대응표는 보고서에 있다. 로컬 Git 설정 자체는 바꾸지 않았으므로 다음 커밋도 공개용 주소인지 확인한다.
+- 통신 오류는 후속 패치 성패와 관계없이 `infra_error`로 판정한다. 과금 불확실 시 즉시 중단하고 재전송하지 않는다. `api_requests`, `valid_responses`, `uncertain_requests`를 분리했다. `run_rates`에서 전체 실행 대비 실패와 공개 통과 후 Hidden 판정 가능 패치 대비 실패를 구별한다. 관련 로컬 테스트 91개가 통과했다.
+- Ubuntu 24.04에서 Docker 이미지 빌드와 검증 Job이 첫 시도에 성공했다. [실제 artifact의 summary.json](prereg/results/2026-12-16-kvalue-v3-linux-docker/summary.json)과 [Run·Job·해시 기록](prereg/results/2026-12-16-kvalue-v3-linux-docker/run.json)을 보관했다. ZIP과 JSON 양쪽 SHA-256, 이미지 ID, 실행 SHA를 대조했다.
+- 양쪽 환경에서 공개 oracle 28/28, 정답 Hidden 35/35, 불완전 패치 공개 23/23, 오답 검출 7/7, Hidden 실패 9개가 일치했다. 실제 모델 성능은 아직 측정하지 않았다. `kvalue-v3.yml`은 수동 실행과 해당 개발 브랜치의 관련 파일 push를 지원한다. 보고서와 Linux 산출물만 올리면 재검증 대상에서 제외된다.
+
+## 2단계 기록 · 2026-12-16
 
 브랜치 `feat/kvalue-v3-external-benchmark`에서 `087bc4c`를 이어 개발했다. [2단계 보고서](kvalue_v3_phase2_report.md)와 [명령·데이터 계약](kvalue_v3/README.md)을 먼저 읽는다. 기존 공개 자료와 사전 등록, 팀원의 코드와 워크플로를 보존했다. push, PR, Actions, 모델 연결, 유료 호출은 하지 않았다.
 
@@ -37,8 +46,8 @@
 
 ## 다음 채팅에서 시작할 작업
 
-1. `git status -sb`와 `git log -6 --oneline`으로 브랜치와 2단계 보고서 커밋을 확인한다. 원래의 7건 선정, 23개 공개 검사, Windows oracle 검증은 완료됐다.
-2. 다음 검증은 [Linux Docker 명령](kvalue_v3/README.md)을 따른다. 공개 oracle 28건, 별도 검사 35개와 대조 패치 7개, 실제 이미지 ID·집계 artifact를 확인한다. 기존 Windows 원자료와 분리해 저장한다. 절차가 검증될 때까지 모델 실험을 보류한다.
+1. `git status -sb`와 `git log -6 --oneline`으로 현재 브랜치와 문서 커밋을 확인한다. 검증 SHA와 문서 커밋을 구별한다.
+2. Windows 검증, Linux Docker oracle·Hidden 검사, artifact 다운로드와 대조까지 완료했다. 관련 코드·데이터·환경이 바뀌지 않았다면 다시 실행할 필요가 없다. 4단계는 [실행·데이터 계약](kvalue_v3/README.md)을 기반으로 예산 제한과 실험 진입점을 준비하는 단계다.
 3. 재생성이 필요하면 `python scripts/build_kvalue_v3.py --check`로 고정된 GitHub 원본과 대조한다. 이 PC에서만 저장소 옆 `../kvalue_v3_research/research-email`에 7건 모두의 오프라인 원본 캐시가 있다. `--source`로 지정할 수 있다. 조사 폴더는 커밋에 포함하지 않았다.
 4. 현 CLI는 오프라인 전용이다. 유료 실험은 이번 범위 밖이다. 별도 승인과 예산 상한, 단가, 제공사·모델·이미지·코드 버전 고정 후에만 전용 `runner.evaluate`와 `plan.resume`을 실모델 진입점에 연결한다. 원문 응답을 보관하는 기존 평가기와 실제 모델을 호출할 수 있는 `eval.yml`을 실행하지 않는다. 불확실한 체크포인트는 자동 재전송하지 않는다.
 5. 시각화 시 [계약](kvalue_v3/README.md)의 실행 키와 `manifest.bugs[].path`, `sources.candidates[].bug_id`를 연결한다. synthetic·dry-run·oracle과 모델 자료를 섞지 않는다. 첫 시도와 최종 성공, Hidden 미실행·인프라 오류·실패를 구분한다. 아직 프론트엔드는 없다.

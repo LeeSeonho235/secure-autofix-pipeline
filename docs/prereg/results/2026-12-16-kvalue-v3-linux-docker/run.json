@@ -1,0 +1,121 @@
+{
+  "kind": "verification_receipt",
+  "synthetic": false,
+  "repository": "LeeSeonho235/secure-autofix-pipeline",
+  "event": "push",
+  "branch": "feat/kvalue-v3-external-benchmark",
+  "head_sha": "9faf08a4ab5106bad16d5fb9df5adaef8e9f5517",
+  "workflow": ".github/workflows/kvalue-v3.yml",
+  "run_id": 49579121998,
+  "run_url": "https://github.com/LeeSeonho235/secure-autofix-pipeline/actions/runs/49579121998",
+  "run_attempt": 1,
+  "run_number": 1,
+  "run_started_at": "2026-12-15T15:41:03Z",
+  "updated_at": "2026-12-15T15:42:15Z",
+  "status": "completed",
+  "conclusion": "success",
+  "job": {
+    "id": 152665307036,
+    "name": "verify",
+    "status": "completed",
+    "conclusion": "success",
+    "run_id": 49579121998,
+    "steps": [
+      {
+        "name": "Set up job",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 1
+      },
+      {
+        "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 2
+      },
+      {
+        "name": "Run actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 3
+      },
+      {
+        "name": "Install locked verification dependencies",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 4
+      },
+      {
+        "name": "Build the isolated pytest image",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 5
+      },
+      {
+        "name": "Verify 28 oracle repairs in Docker",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 6
+      },
+      {
+        "name": "Verify hidden tests and negative controls in Docker",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 7
+      },
+      {
+        "name": "Check all results and export only aggregate counts and image metadata",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 8
+      },
+      {
+        "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 9
+      },
+      {
+        "name": "Post Run actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 17
+      },
+      {
+        "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 18
+      },
+      {
+        "name": "Complete job",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 19
+      }
+    ],
+    "html_url": "https://github.com/LeeSeonho235/secure-autofix-pipeline/actions/runs/49579121998/job/152665307036",
+    "runner": "ubuntu-24.04",
+    "started_at": "2026-12-15T15:41:07Z",
+    "completed_at": "2026-12-15T15:42:15Z"
+  },
+  "artifact": {
+    "id": 16897524271,
+    "name": "kvalue-v3-verification",
+    "html_url": "https://github.com/LeeSeonho235/secure-autofix-pipeline/actions/runs/49579121998/artifacts/16897524271",
+    "created_at": "2026-12-15T15:42:13Z",
+    "expires_at": "2026-12-29T15:42:12Z",
+    "zip_bytes": 748,
+    "zip_digest": "sha256:9c9c0c359863d029200db857f5174697b9ce957954db58f62bd6278ad8654533",
+    "file": "summary.json",
+    "bytes": 1383,
+    "sha256": "5be2567be86c1c0de880b1e1018bf3b4eeb4abc721ced838fbdf6498cd474dec"
+  },
+  "verification": {
+    "matches_github_archive_digest": true,
+    "matches_job_summary_sha256": true,
+    "matches_image_build_id": true,
+    "matches_run_head_sha": true,
+    "matches_windows_grading": true
+  }
+}
