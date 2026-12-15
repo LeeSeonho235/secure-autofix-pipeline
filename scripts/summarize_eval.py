@@ -10,7 +10,8 @@ import sys
 from pathlib import Path
 
 MODE_LABEL = {"none": "C0 마스킹 없음", "token": "C2 토큰", "legend": "C5 토큰+범례",
-              "legend_shape": "C6 토큰+구조만 범례"}
+              "legend_shape": "C6 토큰+구조만 범례", "token_note": "C2n 토큰+교정 문구",
+              "token_var": "C2v 변수형 토큰"}
 
 
 def condition(s: dict) -> str:
