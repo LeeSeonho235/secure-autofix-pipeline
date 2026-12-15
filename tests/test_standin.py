@@ -187,3 +187,16 @@ def test_values_only_in_passing_tests_are_kept(tmp_path):
     vals = {("PHONE", "010-1111-2222"), ("PHONE", "010-3333-4444"), ("PHONE", "010-5555-6666")}  # pii-ok
     kept = only_outside(repo, vals, passing_test_ranges(repo, results))
     assert kept == {("PHONE", "010-1111-2222"), ("PHONE", "010-5555-6666")}  # pii-ok
+
+
+def test_standins_are_reproducible_across_processes():
+    """같은 seed 면 다른 프로세스(다른 해시 무작위화)에서도 같은 대역이 나온다."""
+    import os
+    import subprocess
+    import sys
+    code = ("import random; from secure_autofix.agent.standin import make_standins; "
+            "vals = {('PHONE', '010-1212-3434'), ('NAME', '최유나'), ('EMAIL', 'yuna.choi@corp.or.kr')}; "  # pii-ok
+            "print(make_standins(vals, 'full', random.Random(9))[0])")
+    outs = {subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                           env={**os.environ, "PYTHONHASHSEED": str(h)}).stdout for h in (1, 2, 3)}
+    assert len(outs) == 1
