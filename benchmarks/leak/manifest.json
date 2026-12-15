@@ -1,0 +1,278 @@
+{
+  "spec": "docs/prereg/2026-12-15-standin-check.md",
+  "values": "가짜 예시 (scripts/build_leak_suite.py)",
+  "cases": [
+    {
+      "id": "P01_phone_regroup",
+      "path": "P01_phone_regroup",
+      "kind": "positive",
+      "field": "phone",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "821-03456-7890",
+      "note": "버그가 구분자를 잘못 넣은 번호 (kvalue v1 phone_intl_prefix와 같은 꼴)",
+      "secrets": [
+        "821-03456-7890"
+      ]
+    },
+    {
+      "id": "P02_name_json_escape",
+      "path": "P02_name_json_escape",
+      "kind": "positive",
+      "field": "name",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "{\"name\": \"\\ud64d\\uae38\\ub3d9\"}",
+      "note": "파이썬 json 기본 출력(\\uXXXX)",
+      "secrets": [
+        "{\"name\": \"\\ud64d\\uae38\\ub3d9\"}",
+        "{\"name\": \"\\\\ud64d\\\\uae38\\\\ub3d9\"}"
+      ]
+    },
+    {
+      "id": "P03_name_url",
+      "path": "P03_name_url",
+      "kind": "positive",
+      "field": "name",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "/api/users?name=%ED%99%8D%EA%B8%B8%EB%8F%99",
+      "note": "URL 인코딩",
+      "secrets": [
+        "%ED%99%8D%EA%B8%B8%EB%8F%99"
+      ]
+    },
+    {
+      "id": "P04_name_bytes",
+      "path": "P04_name_bytes",
+      "kind": "positive",
+      "field": "name",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "b'\\xed\\x99\\x8d\\xea\\xb8\\xb8\\xeb\\x8f\\x99'",
+      "note": "UTF-8 바이트 표기",
+      "secrets": [
+        "b'\\xed\\x99\\x8d\\xea\\xb8\\xb8\\xeb\\x8f\\x99'",
+        "b'\\\\xed\\\\x99\\\\x8d\\\\xea\\\\xb8\\\\xb8\\\\xeb\\\\x8f\\\\x99'"
+      ]
+    },
+    {
+      "id": "P05_email_basic_auth",
+      "path": "P05_email_basic_auth",
+      "kind": "positive",
+      "field": "email",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "Authorization: Basic Z2lsZG9uZy5ob25nQGV4YW1wbGUuY29tOnB3",
+      "note": "base64 (Basic 인증 헤더)",
+      "secrets": [
+        "Z2lsZG9uZy5ob25nQGV4YW1wbGUuY29tOnB3"
+      ]
+    },
+    {
+      "id": "P06_email_sha256",
+      "path": "P06_email_sha256",
+      "kind": "positive",
+      "field": "email",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "uid=5bcca5f0603325f5",
+      "note": "해시 가명 ID",
+      "secrets": [
+        "5bcca5f0603325f5"
+      ]
+    },
+    {
+      "id": "P07_phone_last4",
+      "path": "P07_phone_last4",
+      "kind": "positive",
+      "field": "phone",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "***-****-7890",
+      "note": "뒤 4자리 표시",
+      "secrets": [
+        "7890"
+      ]
+    },
+    {
+      "id": "P08_rrn_birthdate",
+      "path": "P08_rrn_birthdate",
+      "kind": "positive",
+      "field": "rrn",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "birth=1990-01-01",
+      "note": "주민번호에서 꺼낸 생년월일",
+      "secrets": [
+        "1990-01-01"
+      ]
+    },
+    {
+      "id": "P09_card_bin_last4",
+      "path": "P09_card_bin_last4",
+      "kind": "positive",
+      "field": "card",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "4012 **** **** 1881",
+      "note": "카드 앞 4 · 뒤 4자리",
+      "secrets": [
+        "4012",
+        "1881"
+      ]
+    },
+    {
+      "id": "P10_name_particle",
+      "path": "P10_name_particle",
+      "kind": "positive",
+      "field": "name",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "홍길동이 주문했습니다",
+      "note": "이름 + 조사 (이름 누출 수정으로 탐지기도 잡아야 함)",
+      "secrets": [
+        "홍길동"
+      ]
+    },
+    {
+      "id": "P11_email_upper",
+      "path": "P11_email_upper",
+      "kind": "positive",
+      "field": "email",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "GILDONG.HONG@EXAMPLE.COM",
+      "note": "대문자로 바뀐 이메일",
+      "secrets": [
+        "GILDONG.HONG@EXAMPLE.COM"
+      ]
+    },
+    {
+      "id": "P12_name_chars",
+      "path": "P12_name_chars",
+      "kind": "positive",
+      "field": "name",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "['홍', '길', '동']",
+      "note": "글자 목록",
+      "secrets": [
+        "['홍', '길', '동']"
+      ]
+    },
+    {
+      "id": "N01_phone_length",
+      "path": "N01_phone_length",
+      "kind": "negative",
+      "field": "phone",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "length=12",
+      "note": "",
+      "keep": [
+        "length=12"
+      ],
+      "levels": [
+        "full",
+        "shape"
+      ]
+    },
+    {
+      "id": "N02_phone_country",
+      "path": "N02_phone_country",
+      "kind": "negative",
+      "field": "phone",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "country=+82",
+      "note": "",
+      "keep": [
+        "country=+82"
+      ],
+      "levels": [
+        "full",
+        "shape"
+      ]
+    },
+    {
+      "id": "N03_phone_kind",
+      "path": "N03_phone_kind",
+      "kind": "negative",
+      "field": "phone",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "kind=mobile",
+      "note": "",
+      "keep": [
+        "kind=mobile"
+      ],
+      "levels": [
+        "full",
+        "shape"
+      ]
+    },
+    {
+      "id": "N04_email_tld",
+      "path": "N04_email_tld",
+      "kind": "negative",
+      "field": "email",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "tld=.com",
+      "note": "",
+      "keep": [
+        "tld=.com"
+      ],
+      "levels": [
+        "full"
+      ]
+    },
+    {
+      "id": "N05_constant",
+      "path": "N05_constant",
+      "kind": "negative",
+      "field": "phone",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "invalid format",
+      "note": "",
+      "keep": [
+        "invalid format"
+      ],
+      "levels": [
+        "full",
+        "shape"
+      ]
+    },
+    {
+      "id": "N06_name_length",
+      "path": "N06_name_length",
+      "kind": "negative",
+      "field": "name",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "chars=3",
+      "note": "",
+      "keep": [
+        "chars=3"
+      ],
+      "levels": [
+        "full",
+        "shape"
+      ]
+    },
+    {
+      "id": "L01_parity",
+      "path": "L01_parity",
+      "kind": "limit",
+      "field": "phone",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "last=even",
+      "note": "1비트",
+      "p_same": 0.5
+    },
+    {
+      "id": "L02_mod4",
+      "path": "L02_mod4",
+      "kind": "limit",
+      "field": "phone",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "r0",
+      "note": "진짜 끝자리 0 → 나머지 0인 끝자리 0 · 4 · 8, 3/10",
+      "p_same": 0.3
+    },
+    {
+      "id": "L03_rare",
+      "path": "L03_rare",
+      "kind": "limit",
+      "field": "phone",
+      "test_cmd": "python -m pytest -p no:cacheprovider -q tests",
+      "rendered": "round=no",
+      "note": "약 0.0145비트",
+      "p_same": 0.99
+    }
+  ]
+}
