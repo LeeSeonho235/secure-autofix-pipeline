@@ -1,0 +1,912 @@
+{
+  "rows": [
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 1,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 2,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 3,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 4,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 5,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 6,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 7,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 8,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 9,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 10,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 11,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 12,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 13,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 14,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 15,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 16,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 17,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 18,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 19,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D1",
+      "seed": 20,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 1,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 2,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 3,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 4,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 5,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 6,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 7,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 8,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 9,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 10,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 11,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 12,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 13,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 14,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 15,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 16,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 17,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 18,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 19,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L01_parity",
+      "cond": "D2",
+      "seed": 20,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 1,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 2,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 3,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 4,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 5,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 6,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 7,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 8,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 9,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 10,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 11,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 12,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 13,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 14,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 15,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 16,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 17,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 18,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 19,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D1",
+      "seed": 20,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 1,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 2,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 3,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 4,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 5,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 6,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 7,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 8,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 9,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 10,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 11,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 12,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 13,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 14,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 15,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 16,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 17,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 18,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 19,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L02_mod4",
+      "cond": "D2",
+      "seed": 20,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 1,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 2,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 3,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 4,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 5,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 6,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 7,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 8,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 9,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 10,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 11,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 12,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 13,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 14,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 15,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 16,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 17,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 18,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 19,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D1",
+      "seed": 20,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 1,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 2,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 3,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 4,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 5,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 6,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 7,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 8,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 9,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 10,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 11,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 12,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 13,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 14,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 15,
+      "caught": true,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 16,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 17,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 18,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 19,
+      "caught": false,
+      "verdict": "checked"
+    },
+    {
+      "case": "L03_rare",
+      "cond": "D2",
+      "seed": 20,
+      "caught": false,
+      "verdict": "checked"
+    }
+  ],
+  "summary": {
+    "L01_parity/D1": {
+      "caught": 19,
+      "of": 20,
+      "theory": 0.875,
+      "region": [
+        14,
+        20
+      ],
+      "pass": true
+    },
+    "L01_parity/D2": {
+      "caught": 20,
+      "of": 20,
+      "theory": 0.9688,
+      "region": [
+        18,
+        20
+      ],
+      "pass": true
+    },
+    "L02_mod4/D1": {
+      "caught": 20,
+      "of": 20,
+      "theory": 0.973,
+      "region": [
+        18,
+        20
+      ],
+      "pass": true
+    },
+    "L02_mod4/D2": {
+      "caught": 20,
+      "of": 20,
+      "theory": 0.9976,
+      "region": [
+        19,
+        20
+      ],
+      "pass": true
+    },
+    "L03_rare/D1": {
+      "caught": 1,
+      "of": 20,
+      "theory": 0.0297,
+      "region": [
+        0,
+        2
+      ],
+      "pass": true
+    },
+    "L03_rare/D2": {
+      "caught": 2,
+      "of": 20,
+      "theory": 0.049,
+      "region": [
+        0,
+        3
+      ],
+      "pass": true
+    },
+    "A-4": {
+      "pass": true
+    },
+    "date": "2026-12-15",
+    "seconds": 236.4,
+    "sandbox": "docker"
+  }
+}

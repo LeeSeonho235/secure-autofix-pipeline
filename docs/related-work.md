@@ -14,13 +14,16 @@
 | LLM Guard (Protect AI) — 저장소 보관(archived) | Anonymize / Vault / Deanonymize, `[REDACTED_PERSON_1]` | O (유사 일치 복원) | 영어 · 중국어 위주 | X | X | `use_faker`로 가짜 값 치환 옵션 |
 | OpenHands | 내장 개인정보 마스킹 없음 | – | – | O (에이전트) | X | 외부 프록시 연동 문서 |
 | GitHub Copilot Autofix | 마스킹 대신 약관으로 데이터 보호 | – | – | O (CodeQL 경고 대상) | X | CodeQL로 검증, best-effort |
+| LLM-Redactor (arXiv:2604.12064, 2026-04, 심사 전) | 8가지 기법 비교(로컬 추론, 플레이스홀더 복원식 가리기, 바꿔 쓰기, 차분 프라이버시 잡음 등) | O (가리기 방식) | 확인 못 함 | 코딩 에이전트 요청 보호를 다룸 | X | 요약만 확인 |
+| Privacy Oracle (CCS 2008) · Agrigento (NDSS 2017) | 마스킹 아님: **입력을 바꿔 출력 차이로 유출 찾기**(차분 분석) | – | – | X (앱 · 네트워크 트래픽) | X | 우리 대역 검사의 원리. 인코딩 · 난독화된 유출, 실행마다 달라지는 값 처리 |
 
 ## 우리 프로젝트만의 지점 (조합으로 주장)
 1. **값이 원인인 버그에서 마스킹의 비용을 측정했다.** 선행 연구는 일반 코드(Polaris-Mist)나 QA(Preempt)에서 쟀다.
-2. **개인정보가 아닌 구조 정보 범례**로 그 비용을 줄였다. 형식 보존 치환(Preempt)과 달리 가짜 값을 만들지 않아 실존 번호 문제가 없다.
+2. **개인정보가 아닌 구조 정보 범례**로 그 비용을 줄였다. 형식 보존 치환(Preempt)과 달리 밖으로 보내는 가짜 값이 없어 실존 번호 문제가 없다(대역 검사의 대역 값은 샌드박스 안에서만 쓴다).
 3. **범례가 틀리면 해롭다는 실패 사례**를 원인까지 보고했다. 외국인등록번호 검증식이 자료마다 달라 모델이 없는 규칙을 지어냈다(evaluation.md 4장).
 4. 한국 개인정보 형식(주민·외국인등록번호, 사업자번호 검증 자리)을 탐지 · 범례 · 버그셋 모두에서 다룬다.
 5. 샌드박스 검증, 테스트 조작 방지(카나리, 테스트별 비교), 토큰 분리 실행, 원래 값 하드코딩 거부.
+6. **대역 검사**: 차분 분석(Privacy Oracle, Agrigento)을 LLM 수리 프롬프트의 실패 로그에 적용하고, 범례를 공개 범위로 삼고, 같은 실패를 재현하는 대역만 비교했다. 원리는 새롭지 않고 적용 · 조합이 우리 쪽 지점이다(evaluation.md 7장).
 
 ## 우리 프로젝트에 없는 것 (정직하게)
 - Polaris-Mist의 학습된 탐지기, 유니코드 위장 방어 평가, 외부 도구로 나가는 값 차단.
@@ -36,3 +39,6 @@
 - OpenHands: https://github.com/All-Hands-AI/OpenHands
 - GitHub Copilot Autofix: https://docs.github.com/en/code-security/code-scanning/managing-code-scanning-alerts/responsible-use-autofix-code-scanning
 - python-stdnum (버그셋 v2 원본): https://pypi.org/project/python-stdnum/2.2/
+- LLM-Redactor: Owusu Agyemang et al., arXiv:2604.12064 (2026-04-13), https://arxiv.org/abs/2604.12064 (초록 · 요약만 확인)
+- Privacy Oracle: Jung et al., "Privacy Oracle: a system for finding application leaks with black box differential testing", CCS 2008, pp. 279-288
+- Agrigento: Continella et al., "Obfuscation-Resilient Privacy Leak Detection for Mobile Apps Through Differential Analysis", NDSS 2017, https://www.ndss-symposium.org/ndss2017/ndss-2017-programme/obfuscation-resilient-privacy-leak-detection-mobile-apps-through-differential-analysis/

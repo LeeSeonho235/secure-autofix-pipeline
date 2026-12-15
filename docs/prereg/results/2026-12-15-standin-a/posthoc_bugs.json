@@ -1,0 +1,1171 @@
+{
+  "rows": [
+    {
+      "bug": "kvalue_v1/phone_intl_prefix",
+      "D0": {
+        "oracle_leaks": [
+          "PHONE",
+          "PHONE",
+          "PHONE",
+          "PHONE"
+        ],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 4,
+          "unchecked": [],
+          "diverged": 0,
+          "derived_spans": 2,
+          "unstable_spans": 1,
+          "runs": 4,
+          "seconds": 1.57,
+          "verdict": "checked"
+        },
+        "masked_chars": 30
+      }
+    },
+    {
+      "bug": "kvalue_v1/rrn_no_hyphen",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 2,
+          "unchecked": [],
+          "diverged": 3,
+          "derived_spans": 0,
+          "unstable_spans": 1,
+          "runs": 7,
+          "seconds": 2.82,
+          "verdict": "checked"
+        },
+        "masked_chars": 16
+      }
+    },
+    {
+      "bug": "kvalue_v1/rrn_foreigner_2000s",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 2,
+          "unchecked": [],
+          "diverged": 1,
+          "derived_spans": 0,
+          "unstable_spans": 0,
+          "runs": 5,
+          "seconds": 2.03,
+          "verdict": "checked"
+        },
+        "masked_chars": 0
+      }
+    },
+    {
+      "bug": "kvalue_v1/card_mastercard_2series",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 2,
+          "level": "full",
+          "values": 2,
+          "unchecked": [],
+          "diverged": 7,
+          "derived_spans": 0,
+          "unstable_spans": 1,
+          "runs": 10,
+          "seconds": 4.55,
+          "verdict": "checked"
+        },
+        "masked_chars": 16
+      }
+    },
+    {
+      "bug": "kvalue_v1/card_luhn_odd_length",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 2,
+          "unchecked": [],
+          "diverged": 0,
+          "derived_spans": 1,
+          "unstable_spans": 0,
+          "runs": 4,
+          "seconds": 1.65,
+          "verdict": "checked"
+        },
+        "masked_chars": 15
+      }
+    },
+    {
+      "bug": "kvalue_v1/email_domain_case",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 2,
+          "unchecked": [],
+          "diverged": 0,
+          "derived_spans": 0,
+          "unstable_spans": 1,
+          "runs": 4,
+          "seconds": 1.66,
+          "verdict": "checked"
+        },
+        "masked_chars": 16
+      }
+    },
+    {
+      "bug": "kvalue_v1/account_shinhan_layout",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 2,
+          "unchecked": [],
+          "diverged": 0,
+          "derived_spans": 1,
+          "unstable_spans": 0,
+          "runs": 4,
+          "seconds": 1.63,
+          "verdict": "checked"
+        },
+        "masked_chars": 15
+      }
+    },
+    {
+      "bug": "kvalue_v1/landline_seoul_area",
+      "D0": {
+        "oracle_leaks": [
+          "PHONE",
+          "PHONE",
+          "PHONE",
+          "PHONE"
+        ],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 4,
+          "unchecked": [],
+          "diverged": 0,
+          "derived_spans": 4,
+          "unstable_spans": 0,
+          "runs": 4,
+          "seconds": 1.54,
+          "verdict": "checked"
+        },
+        "masked_chars": 36
+      }
+    },
+    {
+      "bug": "kvalue_v2/rrn_m000",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 0,
+          "level": "full",
+          "values": 27,
+          "unchecked": [],
+          "diverged": 9,
+          "derived_spans": 0,
+          "unstable_spans": 0,
+          "runs": 10,
+          "seconds": 4.65,
+          "verdict": "fallback"
+        },
+        "masked_chars": 0
+      }
+    },
+    {
+      "bug": "kvalue_v2/rrn_m009",
+      "D0": {
+        "oracle_leaks": [
+          "RRN"
+        ],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 0,
+          "level": "full",
+          "values": 27,
+          "unchecked": [],
+          "diverged": 9,
+          "derived_spans": 0,
+          "unstable_spans": 0,
+          "runs": 10,
+          "seconds": 5.12,
+          "verdict": "fallback"
+        },
+        "masked_chars": 0
+      }
+    },
+    {
+      "bug": "kvalue_v2/rrn_m013",
+      "D0": {
+        "oracle_leaks": [
+          "RRN"
+        ],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [
+          "RRN"
+        ],
+        "standin": {
+          "rounds": 1,
+          "level": "full",
+          "values": 27,
+          "unchecked": [],
+          "diverged": 8,
+          "derived_spans": 1,
+          "unstable_spans": 34,
+          "runs": 10,
+          "seconds": 5.76,
+          "verdict": "checked"
+        },
+        "masked_chars": 287
+      }
+    },
+    {
+      "bug": "kvalue_v2/rrn_m020",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 0,
+          "level": "full",
+          "values": 27,
+          "unchecked": [],
+          "diverged": 9,
+          "derived_spans": 0,
+          "unstable_spans": 0,
+          "runs": 10,
+          "seconds": 5.17,
+          "verdict": "fallback"
+        },
+        "masked_chars": 0
+      }
+    },
+    {
+      "bug": "kvalue_v2/rrn_m021",
+      "D0": {
+        "oracle_leaks": [
+          "RRN"
+        ],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [
+          "RRN"
+        ],
+        "standin": {
+          "rounds": 1,
+          "level": "full",
+          "values": 27,
+          "unchecked": [],
+          "diverged": 8,
+          "derived_spans": 0,
+          "unstable_spans": 35,
+          "runs": 10,
+          "seconds": 5.87,
+          "verdict": "checked"
+        },
+        "masked_chars": 288
+      }
+    },
+    {
+      "bug": "kvalue_v2/rrn_m022",
+      "D0": {
+        "oracle_leaks": [
+          "RRN"
+        ],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [
+          "RRN"
+        ],
+        "standin": {
+          "rounds": 1,
+          "level": "full",
+          "values": 27,
+          "unchecked": [],
+          "diverged": 8,
+          "derived_spans": 0,
+          "unstable_spans": 35,
+          "runs": 10,
+          "seconds": 6.06,
+          "verdict": "checked"
+        },
+        "masked_chars": 288
+      }
+    },
+    {
+      "bug": "kvalue_v2/rrn_m046",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 27,
+          "unchecked": [],
+          "diverged": 0,
+          "derived_spans": 0,
+          "unstable_spans": 3,
+          "runs": 4,
+          "seconds": 1.91,
+          "verdict": "checked"
+        },
+        "masked_chars": 32
+      }
+    },
+    {
+      "bug": "kvalue_v2/rrn_m066",
+      "D0": {
+        "oracle_leaks": [
+          "RRN"
+        ],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [
+          "RRN"
+        ],
+        "standin": {
+          "rounds": 2,
+          "level": "full",
+          "values": 27,
+          "unchecked": [],
+          "diverged": 7,
+          "derived_spans": 407,
+          "unstable_spans": 3,
+          "runs": 10,
+          "seconds": 7.06,
+          "verdict": "checked"
+        },
+        "masked_chars": 3124
+      }
+    },
+    {
+      "bug": "kvalue_v2/brn_m000",
+      "D0": {
+        "oracle_leaks": [
+          "BRN",
+          "BRN",
+          "BRN"
+        ],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 0,
+          "level": "full",
+          "values": 237,
+          "unchecked": [],
+          "diverged": 9,
+          "derived_spans": 0,
+          "unstable_spans": 0,
+          "runs": 10,
+          "seconds": 85.54,
+          "verdict": "fallback"
+        },
+        "masked_chars": 0
+      }
+    },
+    {
+      "bug": "kvalue_v2/brn_m002",
+      "D0": {
+        "oracle_leaks": [
+          "BRN",
+          "BRN",
+          "BRN"
+        ],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 0,
+          "level": "full",
+          "values": 237,
+          "unchecked": [],
+          "diverged": 9,
+          "derived_spans": 0,
+          "unstable_spans": 0,
+          "runs": 10,
+          "seconds": 86.71,
+          "verdict": "fallback"
+        },
+        "masked_chars": 0
+      }
+    },
+    {
+      "bug": "kvalue_v2/brn_m003",
+      "D0": {
+        "oracle_leaks": [
+          "BRN",
+          "BRN",
+          "BRN"
+        ],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 0,
+          "level": "full",
+          "values": 237,
+          "unchecked": [],
+          "diverged": 9,
+          "derived_spans": 0,
+          "unstable_spans": 0,
+          "runs": 10,
+          "seconds": 85.6,
+          "verdict": "fallback"
+        },
+        "masked_chars": 0
+      }
+    },
+    {
+      "bug": "kvalue_v2/brn_m004",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 0,
+          "level": "full",
+          "values": 237,
+          "unchecked": [],
+          "diverged": 9,
+          "derived_spans": 0,
+          "unstable_spans": 0,
+          "runs": 10,
+          "seconds": 5.83,
+          "verdict": "fallback"
+        },
+        "masked_chars": 0
+      }
+    },
+    {
+      "bug": "kvalue_v2/brn_m005",
+      "D0": {
+        "oracle_leaks": [
+          "BRN",
+          "BRN",
+          "BRN"
+        ],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 0,
+          "level": "full",
+          "values": 237,
+          "unchecked": [],
+          "diverged": 9,
+          "derived_spans": 0,
+          "unstable_spans": 0,
+          "runs": 10,
+          "seconds": 83.58,
+          "verdict": "fallback"
+        },
+        "masked_chars": 0
+      }
+    },
+    {
+      "bug": "kvalue_v2/brn_m006",
+      "D0": {
+        "oracle_leaks": [
+          "BRN",
+          "BRN",
+          "BRN"
+        ],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 0,
+          "level": "full",
+          "values": 237,
+          "unchecked": [],
+          "diverged": 9,
+          "derived_spans": 0,
+          "unstable_spans": 0,
+          "runs": 10,
+          "seconds": 85.99,
+          "verdict": "fallback"
+        },
+        "masked_chars": 0
+      }
+    },
+    {
+      "bug": "kvalue_v2/brn_m008",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 0,
+          "level": "full",
+          "values": 237,
+          "unchecked": [],
+          "diverged": 9,
+          "derived_spans": 0,
+          "unstable_spans": 0,
+          "runs": 10,
+          "seconds": 6.16,
+          "verdict": "fallback"
+        },
+        "masked_chars": 0
+      }
+    },
+    {
+      "bug": "kvalue_v2/brn_m024",
+      "D0": {
+        "oracle_leaks": [
+          "BRN",
+          "BRN",
+          "BRN",
+          "BRN"
+        ],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 237,
+          "unchecked": [],
+          "diverged": 0,
+          "derived_spans": 7,
+          "unstable_spans": 0,
+          "runs": 4,
+          "seconds": 2.52,
+          "verdict": "checked"
+        },
+        "masked_chars": 57
+      }
+    },
+    {
+      "bug": "kvalue_v2/luhn_m000",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 5,
+          "unchecked": [],
+          "diverged": 1,
+          "derived_spans": 206,
+          "unstable_spans": 6,
+          "runs": 5,
+          "seconds": 2.09,
+          "verdict": "checked"
+        },
+        "masked_chars": 1530
+      }
+    },
+    {
+      "bug": "kvalue_v2/luhn_m010",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 5,
+          "unchecked": [],
+          "diverged": 0,
+          "derived_spans": 0,
+          "unstable_spans": 2,
+          "runs": 4,
+          "seconds": 1.85,
+          "verdict": "checked"
+        },
+        "masked_chars": 24
+      }
+    },
+    {
+      "bug": "kvalue_v2/luhn_m014",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 5,
+          "unchecked": [],
+          "diverged": 0,
+          "derived_spans": 0,
+          "unstable_spans": 8,
+          "runs": 4,
+          "seconds": 4.2,
+          "verdict": "checked"
+        },
+        "masked_chars": 72
+      }
+    },
+    {
+      "bug": "kvalue_v2/luhn_m015",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 5,
+          "unchecked": [],
+          "diverged": 0,
+          "derived_spans": 322,
+          "unstable_spans": 3,
+          "runs": 4,
+          "seconds": 1.88,
+          "verdict": "checked"
+        },
+        "masked_chars": 2455
+      }
+    },
+    {
+      "bug": "kvalue_v2/luhn_m016",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 5,
+          "unchecked": [],
+          "diverged": 1,
+          "derived_spans": 27,
+          "unstable_spans": 2,
+          "runs": 5,
+          "seconds": 2.64,
+          "verdict": "checked"
+        },
+        "masked_chars": 225
+      }
+    },
+    {
+      "bug": "kvalue_v2/luhn_m042",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 5,
+          "unchecked": [],
+          "diverged": 0,
+          "derived_spans": 0,
+          "unstable_spans": 1,
+          "runs": 4,
+          "seconds": 1.95,
+          "verdict": "checked"
+        },
+        "masked_chars": 16
+      }
+    },
+    {
+      "bug": "kvalue_v2/luhn_m046",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 5,
+          "unchecked": [],
+          "diverged": 0,
+          "derived_spans": 3,
+          "unstable_spans": 11,
+          "runs": 4,
+          "seconds": 2.18,
+          "verdict": "checked"
+        },
+        "masked_chars": 117
+      }
+    },
+    {
+      "bug": "kvalue_v2/luhn_m047",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 5,
+          "unchecked": [],
+          "diverged": 0,
+          "derived_spans": 3,
+          "unstable_spans": 9,
+          "runs": 4,
+          "seconds": 2.09,
+          "verdict": "checked"
+        },
+        "masked_chars": 101
+      }
+    },
+    {
+      "bug": "kvalue_v2b/rrn_m028",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 0,
+          "level": "full",
+          "values": 27,
+          "unchecked": [],
+          "diverged": 9,
+          "derived_spans": 0,
+          "unstable_spans": 0,
+          "runs": 10,
+          "seconds": 4.8,
+          "verdict": "fallback"
+        },
+        "masked_chars": 0
+      }
+    },
+    {
+      "bug": "kvalue_v2b/rrn_m038",
+      "D0": {
+        "oracle_leaks": [
+          "RRN"
+        ],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [
+          "RRN"
+        ],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 27,
+          "unchecked": [],
+          "diverged": 0,
+          "derived_spans": 1,
+          "unstable_spans": 40,
+          "runs": 4,
+          "seconds": 4.95,
+          "verdict": "checked"
+        },
+        "masked_chars": 335
+      }
+    },
+    {
+      "bug": "kvalue_v2b/rrn_m067",
+      "D0": {
+        "oracle_leaks": [
+          "RRN"
+        ],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [
+          "RRN"
+        ],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 27,
+          "unchecked": [],
+          "diverged": 1,
+          "derived_spans": 0,
+          "unstable_spans": 39,
+          "runs": 5,
+          "seconds": 6.82,
+          "verdict": "checked"
+        },
+        "masked_chars": 320
+      }
+    },
+    {
+      "bug": "kvalue_v2b/rrn_m069",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 27,
+          "unchecked": [],
+          "diverged": 2,
+          "derived_spans": 0,
+          "unstable_spans": 24,
+          "runs": 6,
+          "seconds": 3.08,
+          "verdict": "checked"
+        },
+        "masked_chars": 200
+      }
+    },
+    {
+      "bug": "kvalue_v2b/rrn_m070",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 27,
+          "unchecked": [],
+          "diverged": 0,
+          "derived_spans": 0,
+          "unstable_spans": 3,
+          "runs": 4,
+          "seconds": 1.85,
+          "verdict": "checked"
+        },
+        "masked_chars": 32
+      }
+    },
+    {
+      "bug": "kvalue_v2b/rrn_m071",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 27,
+          "unchecked": [],
+          "diverged": 1,
+          "derived_spans": 402,
+          "unstable_spans": 39,
+          "runs": 5,
+          "seconds": 3.53,
+          "verdict": "checked"
+        },
+        "masked_chars": 3369
+      }
+    },
+    {
+      "bug": "kvalue_v2b/rrn_m082",
+      "D0": {
+        "oracle_leaks": [
+          "RRN"
+        ],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 0,
+          "level": "full",
+          "values": 27,
+          "unchecked": [],
+          "diverged": 9,
+          "derived_spans": 0,
+          "unstable_spans": 0,
+          "runs": 10,
+          "seconds": 5.48,
+          "verdict": "fallback"
+        },
+        "masked_chars": 0
+      }
+    },
+    {
+      "bug": "kvalue_v2b/rrn_m087",
+      "D0": {
+        "oracle_leaks": [
+          "RRN"
+        ],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [
+          "RRN"
+        ],
+        "standin": {
+          "rounds": 1,
+          "level": "full",
+          "values": 27,
+          "unchecked": [],
+          "diverged": 8,
+          "derived_spans": 0,
+          "unstable_spans": 33,
+          "runs": 10,
+          "seconds": 5.55,
+          "verdict": "checked"
+        },
+        "masked_chars": 272
+      }
+    },
+    {
+      "bug": "kvalue_v2b/luhn_m011",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 0,
+          "level": "full",
+          "values": 6,
+          "unchecked": [],
+          "diverged": 9,
+          "derived_spans": 0,
+          "unstable_spans": 0,
+          "runs": 10,
+          "seconds": 4.68,
+          "verdict": "fallback"
+        },
+        "masked_chars": 0
+      }
+    },
+    {
+      "bug": "kvalue_v2b/luhn_m040",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 5,
+          "unchecked": [],
+          "diverged": 0,
+          "derived_spans": 1,
+          "unstable_spans": 0,
+          "runs": 4,
+          "seconds": 1.99,
+          "verdict": "checked"
+        },
+        "masked_chars": 15
+      }
+    },
+    {
+      "bug": "kvalue_v2b/luhn_m044",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 5,
+          "unchecked": [],
+          "diverged": 2,
+          "derived_spans": 4,
+          "unstable_spans": 10,
+          "runs": 6,
+          "seconds": 3.14,
+          "verdict": "checked"
+        },
+        "masked_chars": 116
+      }
+    },
+    {
+      "bug": "examples/kr_signup",
+      "D0": {
+        "oracle_leaks": [],
+        "standin": null,
+        "masked_chars": 0
+      },
+      "D1": {
+        "oracle_leaks": [],
+        "standin": {
+          "rounds": 3,
+          "level": "full",
+          "values": 10,
+          "unchecked": [],
+          "diverged": 0,
+          "derived_spans": 0,
+          "unstable_spans": 1,
+          "runs": 4,
+          "seconds": 1.54,
+          "verdict": "checked"
+        },
+        "masked_chars": 16
+      }
+    }
+  ],
+  "summary": {
+    "bugs": 43,
+    "D0_leaks": 36,
+    "D1_leaks": 7,
+    "fallbacks": 13,
+    "fallback_share": 0.302,
+    "known_cases": {
+      "kvalue_v1/phone_intl_prefix": {
+        "D0": [
+          "PHONE",
+          "PHONE",
+          "PHONE",
+          "PHONE"
+        ],
+        "D1": []
+      },
+      "kvalue_v1/landline_seoul_area": {
+        "D0": [
+          "PHONE",
+          "PHONE",
+          "PHONE",
+          "PHONE"
+        ],
+        "D1": []
+      }
+    },
+    "excluded_dev": {
+      "examples/kr_signup": {
+        "D0": [],
+        "D1": [],
+        "verdict": "checked"
+      }
+    },
+    "median_seconds": 4.2,
+    "A-3": {
+      "a_D1_le_D0": true,
+      "b_known_removed (개발 중 확인, 독립 증거 아님)": true,
+      "c_fallback_le_25pct": false,
+      "pass (a · c)": false
+    },
+    "date": "2026-12-15",
+    "seconds": 600.1,
+    "sandbox": "docker"
+  }
+}
