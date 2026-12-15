@@ -110,7 +110,7 @@ def main() -> int:
     ap.add_argument("--sandbox", default="docker", choices=["docker", "local", "auto"])
     ap.add_argument("--image", default="secure-autofix-sandbox:py312")
     ap.add_argument("--timeout", type=int, default=60)
-    ap.add_argument("--mask-mode", default="token", choices=["token", "none", "legend", "legend_shape"],
+    ap.add_argument("--mask-mode", default="token", choices=["token", "none", "legend", "legend_shape", "token_note", "token_var"],
                     help="token: 토큰 마스킹(C2) · none: 마스킹 끔(C0, 평가 전용) · legend: 토큰+범례(C5) · "
                          "legend_shape: 토큰+구조만 범례(C6, 종류 · 브랜드 · 유효성 판정 없음)")
     ap.add_argument("--no-mask", action="store_true", help="--mask-mode none 과 같음 (이전 이름)")
@@ -158,8 +158,9 @@ def main() -> int:
                 kw = {"base_url": args.llm_base_url} if args.llm_base_url else {}
                 inner = build_client(args.llm, **kw)
             meter = Meter(inner)
-            legend = {"legend": True, "legend_shape": "shape"}.get(args.mask_mode, False)
-            gateway = MeteredGateway(meter, masker, legend=legend)
+            legend = {"legend": True, "legend_shape": "shape", "token_note": "note"}.get(args.mask_mode, False)
+            gateway = MeteredGateway(meter, masker, legend=legend,
+                                     token_style="var" if args.mask_mode == "token_var" else "token")
             standin = None
             if args.standin:
                 # 버그 · 반복마다 고정된 seed (다시 돌려도 같은 대역)

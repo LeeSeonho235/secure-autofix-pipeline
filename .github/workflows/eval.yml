@@ -6,6 +6,7 @@
 #   suite=kvalue_v2: 실제 공개 검증 코드(python-stdnum)의 기계적 변이 24개 (benchmarks/repair/kvalue_v2/SPEC.md)
 #   suite=kvalue_v2b: v2 에 뽑히지 않은 변이의 새 표본 11개 (benchmarks/repair/kvalue_v2b/SPEC.md)
 #   suite=kvalue_v1_ablation: kvalue_v1 을 C2 / C5(범례) / C6(구조만 범례)로 (docs/prereg/2026-12-12-xmodel-ablation.md)
+#   suite=kvalue_v1_misconception: kvalue_v1 을 C2 / C2n(교정 문구) / C2v(변수형) / C6로 (docs/prereg/2026-12-15-misconception.md)
 #   suite=kvalue_v1_standin: kvalue_v1 을 C5 / C5+대역 검사(k=3)로 (docs/prereg/2026-12-15-standin-check.md 실험 B)
 #
 # 준비: Settings → Secrets and variables → Actions → New repository secret
@@ -32,9 +33,9 @@ on:
         description: "요청 본문에 더할 JSON (예: {\"reasoning\":{\"enabled\":false},\"provider\":{\"order\":[\"X\"],\"allow_fallbacks\":false}}). 비우면 없음"
         default: ""
       suite:
-        description: "버그셋: quixbugs | quixbugs_c5 (일반 버그 20개, C0/C2/C5) | kvalue (값 버그 파일럿 8개) | kvalue_v1 | kvalue_v2 (stdnum 변이 24개) | kvalue_v2b (새 표본 11개) | kvalue_v1_ablation | kvalue_v1_standin (C5 vs C5+대역 검사)"
+        description: "버그셋: quixbugs | quixbugs_c5 (일반 버그 20개, C0/C2/C5) | kvalue (값 버그 파일럿 8개) | kvalue_v1 | kvalue_v2 (stdnum 변이 24개) | kvalue_v2b (새 표본 11개) | kvalue_v1_ablation | kvalue_v1_standin (C5 vs C5+대역 검사) | kvalue_v1_misconception (C2/C2n/C2v/C6)"
         type: choice
-        options: [quixbugs, quixbugs_c5, kvalue, kvalue_v1, kvalue_v2, kvalue_v2b, kvalue_v1_ablation, kvalue_v1_standin]
+        options: [quixbugs, quixbugs_c5, kvalue, kvalue_v1, kvalue_v2, kvalue_v2b, kvalue_v1_ablation, kvalue_v1_standin, kvalue_v1_misconception]
         default: quixbugs
 
 permissions:
@@ -55,6 +56,8 @@ jobs:
               M='{"cond":[{"name":"c0-none","flags":"--mask-mode none"},{"name":"c2-token","flags":"--mask-mode token"},{"name":"c5-legend","flags":"--mask-mode legend"}]}' ;;
             kvalue_v1_ablation)
               M='{"cond":[{"name":"c2-token","flags":"--mask-mode token"},{"name":"c5-legend","flags":"--mask-mode legend"},{"name":"c6-legend-shape","flags":"--mask-mode legend_shape"}]}' ;;
+            kvalue_v1_misconception)
+              M='{"cond":[{"name":"c2-token","flags":"--mask-mode token"},{"name":"c2n-note","flags":"--mask-mode token_note"},{"name":"c2v-var","flags":"--mask-mode token_var"},{"name":"c6-legend-shape","flags":"--mask-mode legend_shape"}]}' ;;
             kvalue_v1_standin)
               M='{"cond":[{"name":"c5-legend","flags":"--mask-mode legend"},{"name":"c5-standin","flags":"--mask-mode legend --standin 3"}]}' ;;
             quixbugs_c5)
@@ -113,7 +116,7 @@ jobs:
           # shellcheck disable=SC2086
           case "$SUITE" in
             kvalue|kvalue_v1|kvalue_v2|kvalue_v2b) MANIFEST="benchmarks/repair/$SUITE/manifest.json" ;;
-            kvalue_v1_ablation|kvalue_v1_standin) MANIFEST="benchmarks/repair/kvalue_v1/manifest.json" ;;
+            kvalue_v1_ablation|kvalue_v1_standin|kvalue_v1_misconception) MANIFEST="benchmarks/repair/kvalue_v1/manifest.json" ;;
             *) MANIFEST=benchmarks/repair/quixbugs/manifest.json ;;
           esac
           python scripts/eval_repair.py --manifest "$MANIFEST" \
