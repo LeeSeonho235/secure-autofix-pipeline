@@ -338,3 +338,22 @@ def test_extra_body_reasoning_and_provider(monkeypatch):
     assert body["model"] == "m" and body["provider"]["allow_fallbacks"] is False
     assert body["reasoning"] == {"enabled": False}
     assert (m.out_tokens, m.reasoning_tokens, m.providers) == (7, 3, {"X"})
+
+
+LEAK = ROOT / "benchmarks/leak"
+
+
+def test_leak_suite_is_reproducible(tmp_path):
+    """누출 시험 세트는 생성기로 똑같이 다시 만들어진다 (사전 등록 후 손으로 고치지 않았다는 확인)."""
+    import subprocess
+    import sys
+    subprocess.run([sys.executable, str(ROOT / "scripts/build_leak_suite.py"), "--out", str(tmp_path)],
+                   check=True, capture_output=True)
+    fixed = json.loads((LEAK / "manifest.json").read_text(encoding="utf-8"))
+    fixed["cases"] = [c for c in fixed["cases"] if c["kind"] != "holdout"]
+    fixed.pop("holdout_seed", None)
+    assert json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8")) == fixed
+    for c in fixed["cases"]:
+        for rel in ("app.py", "tests/test_case.py"):
+            assert (tmp_path / "cases" / c["path"] / rel).read_text(encoding="utf-8") == \
+                (LEAK / "cases" / c["path"] / rel).read_text(encoding="utf-8")
