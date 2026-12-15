@@ -1,6 +1,15 @@
 # kvalue_v3 인수인계 · 2026-12-16 KST
 
-## 현재 상태 · 3단계
+## 현재 상태 · 4단계 무과금 통합 검증 완료
+
+[4단계 보고서·실행 절차](kvalue_v3_phase4_report.md) · [추가 사전등록](prereg/2026-12-16-kvalue-v3-live.md) · [검증 SHA](https://github.com/LeeSeonho235/secure-autofix-pipeline/commit/77120795e1ffd4dbe4dc4b67b52a050a0672a851) · [최종 Actions 실행](https://github.com/LeeSeonho235/secure-autofix-pipeline/actions/runs/49589044789) · [다운로드 집계](prereg/results/2026-12-16-kvalue-v3-phase4/recheck/phase4.json)
+
+- 시작점 `f34aae6`에서 `d0bf1f3`에 조건을 추가 등록했다. `813bbcd`에서 [전용 실행기](../scripts/run_kvalue_v3.py), [제공사·토큰 한도](../scripts/kvalue_v3/openrouter.py), [선점 장부](../scripts/kvalue_v3/ledger.py)와 합성 검증을 연결했다. `7712079`에서 공개 검사 장애 뒤의 추가 요청과 로컬 송신 금지 시의 잘못된 과금 집계를 차단했다. **실제 API 요청 0회, 지출 0달러, 실제 연구 결과 없음.**
+- OpenRouter `anthropic/claude-haiku-5.5`와 `claude-on-aws`를 고정했다. 입력 추정 한도 32,768, 출력 상한 8,192, 요청당 최대 추정 0.0073728달러다. 합성 예산 1달러는 실제 승인액이 아니다. 유료 실험에는 별도 승인이 필요하다.
+- Windows 194개 통과, Linux 전용 1개 제외. 최종 Ubuntu Job의 테스트 97개 통과. 첫 러너 17개 저장 후 다음 러너가 17개 재사용·67개 추가, 다시 재개해 84개 재사용·신규 요청 0회를 확인했다. 135회 모의 요청과 별도 Docker 3건은 `synthetic=true`다. [검증 이력과 해시](prereg/results/2026-12-16-kvalue-v3-phase4/recheck/run.json)에 ZIP·내부 DB·JSON·이미지 ID를 기록했다.
+- [처음 실행](https://github.com/LeeSeonho235/secure-autofix-pipeline/actions/runs/49588046975)과 최종 실행 모두 성공했다. 개발 브랜치에만 일반 push했고 main·팀원 브랜치·PR·Secrets·기존 데이터·기존 평가 워크플로에는 변경이 없다. GitHub 호스팅 러너의 artifact 복원은 합성 실험에만 사용한다. 유료 모드는 GitHub Actions에서 거부한다.
+
+## 3단계 기록
 
 [브랜치](https://github.com/LeeSeonho235/secure-autofix-pipeline/tree/feat/kvalue-v3-external-benchmark) 원격 push와 [Run 49579121998](https://github.com/LeeSeonho235/secure-autofix-pipeline/actions/runs/49579121998) 실증 검증을 완료했다. **검증한 커밋은 `9faf08a4ab5106bad16d5fb9df5adaef8e9f5517`이다.** 이후 보고서와 실행 증거는 별도 커밋으로 관리한다. main·다른 브랜치 변경, PR·병합, 모델 연결, 유료 호출은 없었다.
 
@@ -46,10 +55,9 @@
 
 ## 다음 채팅에서 시작할 작업
 
-1. `git status -sb`와 `git log -6 --oneline`으로 현재 브랜치와 문서 커밋을 확인한다. 검증 SHA와 문서 커밋을 구별한다.
-2. Windows 검증, Linux Docker oracle·Hidden 검사, artifact 다운로드와 대조까지 완료했다. 관련 코드·데이터·환경이 바뀌지 않았다면 다시 실행할 필요가 없다. 4단계는 [실행·데이터 계약](kvalue_v3/README.md)을 기반으로 예산 제한과 실험 진입점을 준비하는 단계다.
-3. 재생성이 필요하면 `python scripts/build_kvalue_v3.py --check`로 고정된 GitHub 원본과 대조한다. 이 PC에서만 저장소 옆 `../kvalue_v3_research/research-email`에 7건 모두의 오프라인 원본 캐시가 있다. `--source`로 지정할 수 있다. 조사 폴더는 커밋에 포함하지 않았다.
-4. 현 CLI는 오프라인 전용이다. 유료 실험은 이번 범위 밖이다. 별도 승인과 예산 상한, 단가, 제공사·모델·이미지·코드 버전 고정 후에만 전용 `runner.evaluate`와 `plan.resume`을 실모델 진입점에 연결한다. 원문 응답을 보관하는 기존 평가기와 실제 모델을 호출할 수 있는 `eval.yml`을 실행하지 않는다. 불확실한 체크포인트는 자동 재전송하지 않는다.
-5. 시각화 시 [계약](kvalue_v3/README.md)의 실행 키와 `manifest.bugs[].path`, `sources.candidates[].bug_id`를 연결한다. synthetic·dry-run·oracle과 모델 자료를 섞지 않는다. 첫 시도와 최종 성공, Hidden 미실행·인프라 오류·실패를 구분한다. 아직 프론트엔드는 없다.
+1. `git status -sb`와 `git log -6 --oneline`으로 브랜치와 문서 커밋을 확인한다. 실험 기준은 최종 검증 SHA `77120795e1ffd4dbe4dc4b67b52a050a0672a851`다. Git 신규 커밋은 작성자와 커미터 모두 공개용 noreply 주소를 쓴다. 1~4단계 전체를 반복하지 않는다.
+2. 별도 지출 승인 전에는 `python scripts/run_kvalue_v3.py`의 기본 dry-run과 합성 자료만 사용한다. 유료 실험은 [4단계 보고서](kvalue_v3_phase4_report.md)의 영속 Linux 호스트·전용 키 한도·최초 승인 파일·이미지 고정 절차에 따른다. DB나 보조 파일이 없을 때 신규 시작으로 대체하지 않는다. `eval.yml`은 사용하지 않는다.
+3. 대시보드는 [데이터 계약](kvalue_v3/README.md)의 행 키와 `manifest.bugs[].path`, `sources.candidates[].bug_id`를 연결한다. 결과와 별도로 장부의 유실 슬롯·보류 비용을 표시한다. 합성·dry-run·oracle·모델을 구분하고 Hidden 미실행·장애·실패와 미측정 비용을 분리한다. 아직 프론트엔드는 없다.
+4. 원본 대조가 필요한 경우에만 `python scripts/build_kvalue_v3.py --check`를 사용한다. 이 PC의 `../kvalue_v3_research/research-email`에 오프라인 원본 캐시가 있다. `--source`로 지정할 수 있다. 조사 폴더는 커밋에 포함하지 않았다.
 
 오탐 1건, C2v에서 괄호형 토큰이 남은 2개 사례, C6의 구조 공개를 유지해 보고한다. 마스킹 대상에 맞춘 표본이라는 한계와 모델의 공개 코드 암기 가능성도 함께 전달한다.

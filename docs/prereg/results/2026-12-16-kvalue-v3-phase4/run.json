@@ -1,0 +1,152 @@
+{
+  "synthetic": true,
+  "repository": "LeeSeonho235/secure-autofix-pipeline",
+  "branch": "feat/kvalue-v3-external-benchmark",
+  "commit": "813bbcd9c3918e77aee8ef00776eb04e4885da78",
+  "run_url": "https://github.com/LeeSeonho235/secure-autofix-pipeline/actions/runs/49588046975",
+  "run_id": 49588046975,
+  "run_number": 2,
+  "conclusion": "success",
+  "event": "push",
+  "jobs": [
+    {
+      "name": "checkpoint",
+      "id": 152697350004,
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install locked verification dependencies",
+          "conclusion": "success"
+        },
+        {
+          "name": "Test mock transport, scoring, crash recovery and budgets",
+          "conclusion": "success"
+        },
+        {
+          "name": "Start a synthetic experiment and pause after 17 slots",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "verify",
+      "id": 152697353468,
+      "conclusion": "skipped",
+      "steps": []
+    },
+    {
+      "name": "resume",
+      "id": 152697800355,
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install locked verification dependencies",
+          "conclusion": "success"
+        },
+        {
+          "name": "Ensure a fresh runner cannot resume without the database",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+          "conclusion": "success"
+        },
+        {
+          "name": "Verify checkpoint bytes and resume on a different host",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build the isolated pytest image",
+          "conclusion": "success"
+        },
+        {
+          "name": "Grade first success, retry and hidden failure in Docker",
+          "conclusion": "success"
+        },
+        {
+          "name": "Check all counts and export synthetic aggregates",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "id": 16905020513,
+      "name": "kvalue-v3-phase4-1",
+      "digest": "sha256:000d174006f5e86ede6a7e2cde38c15237faeb8054e8f9f4b0c38a8f3e8b218d",
+      "size_in_bytes": 2001,
+      "created_at": "2026-12-15T16:22:36Z",
+      "expires_at": "2026-12-29T16:22:35Z"
+    },
+    {
+      "id": 16903441569,
+      "name": "synthetic-checkpoint-1",
+      "digest": "sha256:907fc5f61a778e64fbf95c9d9a40b56ef3c5b62f02b51894cb91c4221d8be3f3",
+      "size_in_bytes": 3458,
+      "created_at": "2026-12-15T16:21:40Z",
+      "expires_at": "2026-12-16T16:21:39Z"
+    }
+  ],
+  "checkpoint_sha256": "4be5ad46f71886eebef83d671c8cb8b0112a217682db0bc5151b3ed3a51eb610",
+  "summary_sha256": "5499134c61dc1032795da82698061befe7c0bc1b03e412863019435625c20e2c",
+  "docker_image": "sha256:b39c2059130a531527eb3c286924ff0e27f14dd93bd12183cba3d965b982cdce",
+  "summary_bytes": 8697,
+  "checkpoint_bytes": 61440
+}

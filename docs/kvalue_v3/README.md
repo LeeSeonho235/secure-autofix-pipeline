@@ -1,4 +1,8 @@
-# v3 오프라인 평가와 대시보드 계약
+# v3 평가와 대시보드 계약
+
+**4단계** · [실행·승인·복구 절차와 검증 결과](../kvalue_v3_phase4_report.md) · [실모델 추가 등록](../prereg/2026-12-16-kvalue-v3-live.md) · [전용 실행기](../../scripts/run_kvalue_v3.py)
+
+기본 명령 `python scripts/run_kvalue_v3.py`는 비용 상한과 설정만 출력한다. 합성 `new`와 `resume`은 `--simulate`와 명시한 DB를 쓰고, 실모델은 승인 파일과 영속 Linux 호스트에서만 동작한다. 아래 오프라인 CLI의 미리보기 DB와 두 실행기의 장부는 호환되지 않는다. 특히 아래의 미리보기 재개 명령을 모델 실험에 사용하지 않는다.
 
 [2단계 검증 보고서](../kvalue_v3_phase2_report.md) · [3단계 Linux 검증](../kvalue_v3_phase3_report.md) · [기존 사전 등록](../prereg/2026-12-15-kvalue-v3.md) · [추가 평가 계획](../prereg/2026-12-15-kvalue-v3-hidden.md) · [통신 장애와 분모](../prereg/2026-12-16-kvalue-v3-infra.md)
 
@@ -22,7 +26,7 @@ python -m pytest tests/test_v3_plan.py tests/test_v3_stats.py tests/test_v3_eval
 
 ## Linux Docker 확인 절차
 
-[전용 워크플로](../../.github/workflows/kvalue-v3.yml)는 `feat/kvalue-v3-external-benchmark` 브랜치에서 워크플로, 코드, 검사, Docker 설정과 비교 기준 자료가 바뀌는 push를 대상으로 한다. 수동 트리거도 유지한다. 보고서만 바뀌는 push는 제외한다. 로컬에서 같은 검증을 하려면 Linux amd64와 별도 가상 환경을 사용한다. 원본 `eval.yml`은 사용하지 않는다. 빌드·설치에는 패키지 저장소 접근이 필요하며 테스트 컨테이너는 네트워크를 차단한다.
+[전용 워크플로](../../.github/workflows/kvalue-v3.yml)는 `feat/kvalue-v3-external-benchmark` 브랜치의 관련 경로 push에서 4단계 합성 실험과 대표 Docker 3건을 검증한다. 아래의 3단계 전체 검증은 수동 트리거로 분리했다. 보고서만 바뀌는 push는 제외한다. Linux amd64와 별도 가상 환경을 사용한다. 원본 `eval.yml`은 사용하지 않는다. 빌드·설치에는 패키지 저장소 접근이 필요하며 테스트 컨테이너는 네트워크를 차단한다.
 
 ```sh
 python -m pip install --require-hashes --only-binary=:all: -r docker/v3-host.lock
@@ -42,16 +46,19 @@ GITHUB_SHA="$(git rev-parse HEAD)" python docker/v3_report.py "$(docker image in
 
 | 필드 | 의미 |
 |---|---|
-| `kind`, `synthetic`, `model`, `provider` | 모의 점검, 합성 예시, 향후 모델 결과를 구분한다. 제공사는 확인된 경우에만 SHA-256 앞 16자에 접두사를 붙여 비교한다. |
+| `kind`, `synthetic`, `model`, `provider` | 모의 점검, 합성 예시, 모델 결과를 구분한다. 제공사는 확인된 경우에만 SHA-256 앞 16자에 접두사를 붙여 비교한다. |
 | `status`, `verification_status`, `public_test_result` | 수리 상태, JUnit 구조화 여부, 공개 판정이다. 인프라 오류는 `unverified`다. |
 | `first_attempt_success`, `final_success`, `repair_attempts` | structured인 fixed 행의 시도 수가 각각 1회, 1~3회인지 구분한다. 기존 `pass@1`은 재시도를 포함하므로 첫 시도 성공으로 변환할 수 없다. |
-| `api_requests`, `valid_responses`, `uncertain_requests` | 호출 시도, 정상 수신한 텍스트, 과금 여부가 불명확한 오류 건수다. 오답도 정상 응답 수에 포함한다. 전송 전 차단과 미리보기는 세 항목에서 제외한다. |
+| `api_requests`, `valid_responses`, `uncertain_requests` | 호출 시도, 정상 수신한 텍스트, 과금 불확실 요청 수다. 오답도 정상 응답 수에 포함한다. 비용만 빠진 유효한 응답은 정상 수신과 과금 불확실에 모두 표시한다. 전송 전 차단과 미리보기는 세 항목에서 제외한다. |
 | `hidden_test_result`, `hidden_test_success`, `public_pass_hidden_fail` | 공개 합격 후 별도 검사 결과, 성공 여부, 명시적인 실패가 확인된 과적합 의심 여부다. 미실행과 장애는 성공 여부가 null이다. |
 | `execution_time` | 기준 검사부터 공개 수리 종료까지의 초 단위 경과 시간이다. 별도 채점 시간을 제외한다. |
 | `requests[]` | 시도 번호, `returned`, `call_error`, `gateway_block`, `preview` 중 하나와 해당 요청의 노출·사용량만 보관한다. 차단된 요청은 전송 건수에서 제외한다. |
 | `exposure_metrics` | 요청별 정답 원문 존재 수, C0 의도 공개, 마스킹 잔존, 파생 탐침 일치 수, C2v 미변환 토큰 수, C6 범례 줄 수, 게이트웨이 차단 수다. |
 | `masking_metrics` | 복원 후 남은 토큰, 그중 패치 안에 남은 토큰, 미등록 토큰, 중복을 뺀 복원 실패 수다. 정적 위치별 TP·FN·FP는 [기존 자료](../prereg/results/2026-12-15-kvalue-v3/oracle.json)의 `bugs[bug_id].masking`에 한 번만 집계한다. |
 | `token_usage`, `cost` | 입력·출력·추론 토큰을 구분한다. 예상 USD는 입력과 출력에 각 백만 토큰당 단가를 곱해 합산하고 백만으로 나눈다. 추론은 별도로 더하지 않는다. 누락된 항목 및 그 값이 필요한 합계·평균·비용은 null이다. |
+| `requests[].actual_cost`, `cost.actual_cost`, `requests[].billing_uncertain` | 응답이 보고한 USD, 모든 요청의 보고액이 있을 때만 집계한 USD, 요청별 과금 불확실 표시다. 이전 자료에서 생략한 값은 미측정이다. 합성 응답의 보고액도 가상 수치다. |
+
+4단계의 `summary.json`은 별도 장부 요약이다. `requests`에는 선점·정산·불확실 상태와 금액, `rows`에는 위 형식의 결과가 있다. 장부의 `*_nusd`는 10⁻⁹달러다. `lost_sessions`는 선점 후 결과가 없는 슬롯이다. 결과가 유실된 호출까지 확인하려면 행 합계와 함께 장부의 지출·선점액을 본다. `analyze`에는 `summary.rows.json` 배열만 넣는다.
 
 실행 파일에 프롬프트·응답·패치·로그·오류 본문·인증정보를 추가할 수 없다. `dry_run`과 oracle은 분석 입력에서 거부한다. 합성과 모델, 다른 제공사와 다른 실험의 혼합도 거부한다. 호출 오류나 빈 응답이면 해당 수리를 즉시 중단한다. 결과가 불명확한 호출은 재전송하지 않는다. 2단계 행을 읽을 때는 요청 목록에서 새 카운터를 재구성한다. 통신 장애를 포함한 행은 후속 성공 여부와 무관하게 `infra_error`로 분류한다.
 

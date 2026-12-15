@@ -1,0 +1,367 @@
+{
+  "kind": "verification",
+  "synthetic": true,
+  "experiment_id": "v3-synthetic-v1",
+  "commit": "813bbcd9c3918e77aee8ef00776eb04e4885da78",
+  "plan_hash": "b087df2445d41e4359f3d29b74ced9ccd543734c31513a2ce5329ade652bd1f2",
+  "config": {
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "model": "anthropic/claude-haiku-5.5",
+    "provider": "Claude Platform on AWS",
+    "extra_body": {
+      "provider": {
+        "only": [
+          "claude-on-aws"
+        ],
+        "order": [
+          "claude-on-aws"
+        ],
+        "allow_fallbacks": false,
+        "max_price": {
+          "prompt": 0.1,
+          "completion": 0.5,
+          "request": 0
+        }
+      },
+      "max_tokens": 8192
+    },
+    "temperature": 0.1,
+    "timeout_s": 120,
+    "input_limit": 32768,
+    "input_envelope": 1024,
+    "base_image": "python:3.12.14-slim-bookworm@sha256:392307d22300de8b5986851a12d9176dfc0fc073e65bf6523ebd7dcbeb23564e",
+    "sandbox_timeout_s": 120
+  },
+  "config_hash": "1dd6b31cb70ad1b58bb931b7cd7f256ba5ed7c7e733e6d0690b7f5902d572f05",
+  "budget_nusd": 1000000000,
+  "checkpoint_sha256": "4be5ad46f71886eebef83d671c8cb8b0112a217682db0bc5151b3ed3a51eb610",
+  "first_host": "02eb8c94779d5fc4903feda4d5016155b84b6666e1e232ad238af0c6b149b48c",
+  "second_host": "d003376ec4fbe96cdb27151fed284e6a475d88ff3457f321c10777fc74859145",
+  "different_hosts": true,
+  "prefix_requests": 27,
+  "resumed": {
+    "synthetic": true,
+    "image": "synthetic",
+    "executed": 67,
+    "reused": 17,
+    "completed": 84,
+    "missing": 0,
+    "infra_errors": 0,
+    "lost_sessions": [],
+    "acknowledged_sessions": [],
+    "api_requests": 135,
+    "uncertain_requests": 0,
+    "spent_nusd": 202500000,
+    "held_nusd": 0,
+    "remaining_nusd": 797500000,
+    "paused": false,
+    "pause_reason": null,
+    "cases": {
+      "first": 17,
+      "retry": 17,
+      "hidden_fail": 17,
+      "all_wrong": 17,
+      "hidden_error": 16
+    },
+    "hidden_infra_errors": 16,
+    "run_rates": {
+      "first_attempt_success": {
+        "numerator": 50,
+        "denominator": 84,
+        "rate": 0.5952380952380952
+      },
+      "public_success": {
+        "numerator": 67,
+        "denominator": 84,
+        "rate": 0.7976190476190477
+      },
+      "public_hidden_success": {
+        "numerator": 34,
+        "denominator": 84,
+        "rate": 0.40476190476190477
+      },
+      "public_pass_hidden_fail": {
+        "numerator": 17,
+        "denominator": 84,
+        "rate": 0.20238095238095238
+      },
+      "hidden_failure_given_public_pass": {
+        "numerator": 17,
+        "denominator": 51,
+        "rate": 0.3333333333333333
+      }
+    },
+    "resources": {
+      "repair_attempts": {
+        "observed": 84,
+        "total": 135,
+        "mean": 1.6071428571428572
+      },
+      "api_requests": {
+        "observed": 84,
+        "total": 135,
+        "mean": 1.6071428571428572
+      },
+      "valid_responses": {
+        "observed": 84,
+        "total": 135,
+        "mean": 1.6071428571428572
+      },
+      "uncertain_requests": {
+        "observed": 84,
+        "total": 0,
+        "mean": 0.0
+      },
+      "execution_time": {
+        "observed": 84,
+        "total": 1.076232,
+        "mean": 0.012812285714285715
+      },
+      "estimated_cost": {
+        "observed": 84,
+        "total": 0.02025,
+        "mean": 0.00024107142857142855
+      },
+      "actual_cost": {
+        "observed": 84,
+        "total": 0.2025,
+        "mean": 0.0024107142857142856
+      },
+      "input_tokens": {
+        "observed": 84,
+        "total": 67500,
+        "mean": 803.5714285714286
+      },
+      "output_tokens": {
+        "observed": 84,
+        "total": 27000,
+        "mean": 321.42857142857144
+      },
+      "reasoning_tokens": {
+        "observed": 84,
+        "total": 2700,
+        "mean": 32.142857142857146
+      },
+      "restoration_failures": {
+        "observed": 84,
+        "total": 0,
+        "mean": 0.0
+      },
+      "leftover_tokens": {
+        "observed": 84,
+        "total": 0,
+        "mean": 0.0
+      },
+      "leftover_in_patch": {
+        "observed": 84,
+        "total": 0,
+        "mean": 0.0
+      },
+      "unknown_tokens": {
+        "observed": 84,
+        "total": 0,
+        "mean": 0.0
+      },
+      "raw_exposure_count": {
+        "observed": 84,
+        "total": 103,
+        "mean": 1.2261904761904763
+      },
+      "intentional_raw_count": {
+        "observed": 84,
+        "total": 103,
+        "mean": 1.2261904761904763
+      },
+      "masking_failure_count": {
+        "observed": 84,
+        "total": 0,
+        "mean": 0.0
+      },
+      "derived_probe_hits": {
+        "observed": 84,
+        "total": 0,
+        "mean": 0.0
+      },
+      "unconverted_tokens": {
+        "observed": 84,
+        "total": 16,
+        "mean": 0.19047619047619047
+      },
+      "shape_disclosures": {
+        "observed": 84,
+        "total": 130,
+        "mean": 1.5476190476190477
+      },
+      "gateway_blocks": {
+        "observed": 84,
+        "total": 0,
+        "mean": 0.0
+      }
+    },
+    "new_requests": 108
+  },
+  "replay": {
+    "executed": 0,
+    "reused": 84,
+    "new_requests": 0,
+    "unchanged": true
+  },
+  "docker": {
+    "synthetic": true,
+    "image": "sha256:b39c2059130a531527eb3c286924ff0e27f14dd93bd12183cba3d965b982cdce",
+    "executed": 3,
+    "reused": 0,
+    "completed": 3,
+    "missing": 81,
+    "infra_errors": 0,
+    "lost_sessions": [],
+    "acknowledged_sessions": [],
+    "api_requests": 4,
+    "uncertain_requests": 0,
+    "spent_nusd": 6000000,
+    "held_nusd": 0,
+    "remaining_nusd": 994000000,
+    "paused": true,
+    "pause_reason": "manual",
+    "cases": {
+      "first": 1,
+      "retry": 1,
+      "hidden_fail": 1
+    },
+    "hidden_infra_errors": 0,
+    "run_rates": {
+      "first_attempt_success": {
+        "numerator": 2,
+        "denominator": 3,
+        "rate": 0.6666666666666666
+      },
+      "public_success": {
+        "numerator": 3,
+        "denominator": 3,
+        "rate": 1.0
+      },
+      "public_hidden_success": {
+        "numerator": 2,
+        "denominator": 3,
+        "rate": 0.6666666666666666
+      },
+      "public_pass_hidden_fail": {
+        "numerator": 1,
+        "denominator": 3,
+        "rate": 0.3333333333333333
+      },
+      "hidden_failure_given_public_pass": {
+        "numerator": 1,
+        "denominator": 3,
+        "rate": 0.3333333333333333
+      }
+    },
+    "resources": {
+      "repair_attempts": {
+        "observed": 3,
+        "total": 4,
+        "mean": 1.3333333333333333
+      },
+      "api_requests": {
+        "observed": 3,
+        "total": 4,
+        "mean": 1.3333333333333333
+      },
+      "valid_responses": {
+        "observed": 3,
+        "total": 4,
+        "mean": 1.3333333333333333
+      },
+      "uncertain_requests": {
+        "observed": 3,
+        "total": 0,
+        "mean": 0.0
+      },
+      "execution_time": {
+        "observed": 3,
+        "total": 2.744517,
+        "mean": 0.9148390000000001
+      },
+      "estimated_cost": {
+        "observed": 3,
+        "total": 0.0006,
+        "mean": 0.00019999999999999998
+      },
+      "actual_cost": {
+        "observed": 3,
+        "total": 0.006,
+        "mean": 0.002
+      },
+      "input_tokens": {
+        "observed": 3,
+        "total": 2000,
+        "mean": 666.6666666666666
+      },
+      "output_tokens": {
+        "observed": 3,
+        "total": 800,
+        "mean": 266.6666666666667
+      },
+      "reasoning_tokens": {
+        "observed": 3,
+        "total": 80,
+        "mean": 26.666666666666668
+      },
+      "restoration_failures": {
+        "observed": 3,
+        "total": 0,
+        "mean": 0.0
+      },
+      "leftover_tokens": {
+        "observed": 3,
+        "total": 0,
+        "mean": 0.0
+      },
+      "leftover_in_patch": {
+        "observed": 3,
+        "total": 0,
+        "mean": 0.0
+      },
+      "unknown_tokens": {
+        "observed": 3,
+        "total": 0,
+        "mean": 0.0
+      },
+      "raw_exposure_count": {
+        "observed": 3,
+        "total": 2,
+        "mean": 0.6666666666666666
+      },
+      "intentional_raw_count": {
+        "observed": 3,
+        "total": 2,
+        "mean": 0.6666666666666666
+      },
+      "masking_failure_count": {
+        "observed": 3,
+        "total": 0,
+        "mean": 0.0
+      },
+      "derived_probe_hits": {
+        "observed": 3,
+        "total": 0,
+        "mean": 0.0
+      },
+      "unconverted_tokens": {
+        "observed": 3,
+        "total": 0,
+        "mean": 0.0
+      },
+      "shape_disclosures": {
+        "observed": 3,
+        "total": 0,
+        "mean": 0.0
+      },
+      "gateway_blocks": {
+        "observed": 3,
+        "total": 0,
+        "mean": 0.0
+      }
+    }
+  }
+}
