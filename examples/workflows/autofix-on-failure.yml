@@ -17,8 +17,10 @@
 #   - 서드파티 액션은 커밋 SHA 로 고정 (태그는 나중에 다른 코드로 바뀔 수 있음)
 #   - 포크에서 온 실행은 제외, 외부 입력은 env 로만 전달 (쉘 인젝션 방지)
 #   - checkout 은 persist-credentials: false → 토큰이 .git/config 에 남지 않음
-#   - "Repair" 단계(LLM 호출 · 패치 실행)에는 GITHUB_TOKEN 을 주지 않고,
-#     "Create PR" 단계(LLM 키 없음)에서만 토큰으로 push · PR 생성
+#   - 워크플로 기본 권한은 읽기 전용. job 을 둘로 나눈다:
+#       repair   : LLM 키 있음, GitHub 토큰은 읽기 전용 (LLM 호출 · 패치 실행 · 테스트)
+#       create-pr: 쓰기 권한 있음, LLM 키 없음, 레포 코드를 실행하지 않음 (번들 적용 · push · PR 생성만)
+#     그래서 LLM 이 만든 코드가 실행되는 job 에는 쓰기 토큰이 존재하지 않는다
 #
 # 주의: GITHUB_TOKEN 으로 만든 PR 은 다른 워크플로를 트리거하지 않습니다.
 #       PR 에서도 CI 가 돌게 하려면 GitHub App 토큰을 쓰세요.
@@ -30,17 +32,18 @@ on:
     types: [completed]
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
-  autofix:
+  repair:
     if: >
       github.event.workflow_run.conclusion == 'failure' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       !startsWith(github.event.workflow_run.head_branch, 'autofix/')
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      has_bundle: ${{ steps.bundle.outputs.has_bundle }}
     env:
       AUTOFIX_REF: ${{ vars.AUTOFIX_REF }}
       AUTOFIX_SOURCE: ${{ vars.AUTOFIX_SOURCE || 'LeeSeonho235/secure-autofix-pipeline' }}
@@ -104,13 +107,17 @@ jobs:
             --output autofix_result.json \
             --pr-bundle /tmp/autofix-pr
 
-      - name: Create PR (LLM 키 없음)
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - id: bundle
+        name: PR 번들 확인
         run: |
-          git checkout -B "$HEAD_BRANCH"
-          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          secure-autofix create-pr --bundle /tmp/autofix-pr --repo . --base-branch "$HEAD_BRANCH"
+          if [ -f /tmp/autofix-pr/bundle.json ]; then echo "has_bundle=true" >> "$GITHUB_OUTPUT"; else echo "has_bundle=false" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: steps.bundle.outputs.has_bundle == 'true'
+        with:
+          name: autofix-pr-bundle
+          path: /tmp/autofix-pr/
+          retention-days: 1
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         if: always()
@@ -119,3 +126,46 @@ jobs:
           path: |
             autofix_result.json
             autofix_audit.jsonl
+
+  create-pr:
+    needs: repair
+    if: needs.repair.outputs.has_bundle == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      AUTOFIX_REF: ${{ vars.AUTOFIX_REF }}
+      AUTOFIX_SOURCE: ${{ vars.AUTOFIX_SOURCE || 'LeeSeonho235/secure-autofix-pipeline' }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Install secure-autofix (고정된 버전)
+        run: |
+          case "$AUTOFIX_REF" in ""|main|master|develop|HEAD)
+            echo "::error::AUTOFIX_REF 변수에 태그 또는 커밋 SHA 를 설정하세요"; exit 1;;
+          esac
+          pip install "git+https://github.com/${AUTOFIX_SOURCE}.git@${AUTOFIX_REF}"
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: autofix-pr-bundle
+          path: /tmp/autofix-pr
+
+      - name: Create PR (LLM 키 없음, 레포 코드 실행 없음)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git checkout -B "$HEAD_BRANCH"
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          secure-autofix create-pr --bundle /tmp/autofix-pr --repo . --base-branch "$HEAD_BRANCH"
