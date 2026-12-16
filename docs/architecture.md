@@ -44,7 +44,7 @@ sequenceDiagram
    (카드: Luhn 체크섬, 주민번호: 월/일 범위, IP: 루프백 허용 목록).
 2. **KeyValueSecretDetector** — `password=`, `token:` 등 키 이름으로 시크릿 추정.
    `os.getenv(...)`, `${VAR}`, `settings.X` 같은 *참조*는 제외하고, 섀넌 엔트로피 2.5 미만은 버림.
-3. **KoreanNameContextDetector** — "담당자: 홍길동", "김철수님" 처럼 문맥이 있는 2~3자 이름.
+3. **KoreanNameContextDetector** — "담당자: 홍길동", "김철수님" 처럼 문맥이 있는 2\~3자 이름.
    첫 글자가 성씨인지 확인하고 "고객님/팀장님" 같은 일반 명사는 제외.
 4. **NERDetector (선택)** — HuggingFace token-classification 모델. 문맥 없는 이름 탐지용.
 
@@ -120,7 +120,7 @@ JUnit 을 만들지 않는 실행기는 종료 코드로만 판정하고, CLI ·
 - `--allow-risky-code` 로 위험 코드 경고를 무시하고 통과한 경우
 
 무한 루프 버그 때문에 리포트를 못 얻는 일을 줄이려고, pytest 명령에는 테스트별 시간 제한
-`-o timeout=N`(pytest-timeout, 기본 = 샌드박스 제한의 1/10, 2~30초)을 자동으로 붙인다.
+`-o timeout=N`(pytest-timeout, 기본 = 샌드박스 제한의 1/10, 2\~30초)을 자동으로 붙인다.
 
 ## 4. 샌드박스 위협 모델
 
